@@ -263,8 +263,9 @@ public class BwpNativePlugin extends Plugin {
     @Override
     protected void handleOnStop() {
         super.handleOnStop();
-        // When the app left the screen. Not while it is locked: a screen-lock prompt also stops it.
-        sBackgroundAt = sUnlocked ? SystemClock.elapsedRealtime() : -1L;
+        // When the app left the screen. Not while it is locked, and not for our own prompt:
+        // the phone's PIN / pattern screen also stops the app for a moment.
+        sBackgroundAt = sUnlocked && !promptActive ? SystemClock.elapsedRealtime() : -1L;
     }
 
     private void readConfig() {
@@ -1468,7 +1469,8 @@ public class BwpNativePlugin extends Plugin {
 
     /** The app came back to the screen: lock it again when it was away for longer than the chosen time. */
     private void checkLockOnReturn() {
-        if (!lockEnabled()) {
+        if (!lockEnabled() || promptActive) {
+            // Back from our own PIN / pattern screen: the prompt's answer decides.
             return;
         }
         if (sUnlocked) {
@@ -1524,6 +1526,13 @@ public class BwpNativePlugin extends Plugin {
 
     private void finishAuth(boolean ok, int errorCode, String detail) {
         promptActive = false;
+        if (!ok && sUnlocked && sBackgroundAt < 0) {
+            AppCompatActivity activity = getActivity();
+            if (activity != null && !activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {
+                // The prompt ended because the app was left: the time away counts from now.
+                sBackgroundAt = SystemClock.elapsedRealtime();
+            }
+        }
         AuthDone done = authDone;
         authDone = null;
         if (done == null) {
@@ -1598,8 +1607,14 @@ public class BwpNativePlugin extends Plugin {
             promptActive = false;
             authDone = null;
         }
+        if (sUnlocked) {
+            // Already confirmed (for example by a settings change): never leave the cover up.
+            if (isLocked()) {
+                unlock();
+            }
+            return;
+        }
         if (
-            sUnlocked ||
             promptActive ||
             !isLocked() ||
             activity == null ||
