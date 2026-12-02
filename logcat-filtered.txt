@@ -1,0 +1,473 @@
+12-02 22:31:18.658  2530  2530 D Capacitor: Registering plugin instance: BwpNative
+12-02 22:31:22.205  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:31:22.205  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:31:27.638  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:31:30.870  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:31:31.532  3370  3370 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:31.536  3370  3370 I AndroidRuntime: Using default boot image
+12-02 22:31:31.536  3370  3370 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:31.673  3370  3370 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:32.802  3370  3370 D AndroidRuntime: Shutting down VM
+12-02 22:31:33.875  3566  3566 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:33.880  3566  3566 I AndroidRuntime: Using default boot image
+12-02 22:31:33.880  3566  3566 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:34.011  3566  3566 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:34.287  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:31:35.100  3566  3566 D AndroidRuntime: Shutting down VM
+12-02 22:31:36.174  3612  3612 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:36.182  3612  3612 I AndroidRuntime: Using default boot image
+12-02 22:31:36.182  3612  3612 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:36.364  3612  3612 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:37.423  3612  3612 D AndroidRuntime: Shutting down VM
+12-02 22:31:43.894  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:31:46.350  3885  3885 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:46.359  3885  3885 I AndroidRuntime: Using default boot image
+12-02 22:31:46.359  3885  3885 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:46.601  3885  3885 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:47.797  3885  3885 D AndroidRuntime: Shutting down VM
+12-02 22:31:48.323  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:31:51.363  3959  3959 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:51.367  3959  3959 I AndroidRuntime: Using default boot image
+12-02 22:31:51.367  3959  3959 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:51.476  3959  3959 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:52.569  3959  3959 D AndroidRuntime: Shutting down VM
+12-02 22:31:55.097  4061  4061 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:31:55.102  4061  4061 I AndroidRuntime: Using default boot image
+12-02 22:31:55.102  4061  4061 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:31:55.280  4061  4061 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:31:57.330  4061  4061 D AndroidRuntime: Shutting down VM
+12-02 22:32:00.586  4139  4139 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:00.599  4139  4139 I AndroidRuntime: Using default boot image
+12-02 22:32:00.599  4139  4139 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:00.801  4139  4139 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:01.876  4139  4139 D AndroidRuntime: Shutting down VM
+12-02 22:32:07.867  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:32:08.017  4456  4456 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:08.030  4456  4456 I AndroidRuntime: Using default boot image
+12-02 22:32:08.030  4456  4456 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:08.152  4456  4456 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:09.212  4456  4456 D AndroidRuntime: Shutting down VM
+12-02 22:32:12.379  4525  4525 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:12.389  4525  4525 I AndroidRuntime: Using default boot image
+12-02 22:32:12.389  4525  4525 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:12.563  4525  4525 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:13.622  4525  4525 D AndroidRuntime: Shutting down VM
+12-02 22:32:19.271  4793  4793 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:19.276  4793  4793 I AndroidRuntime: Using default boot image
+12-02 22:32:19.276  4793  4793 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:19.406  4793  4793 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:20.425  4793  4793 D AndroidRuntime: Shutting down VM
+12-02 22:32:23.956  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:32:23.956  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:32:27.473  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:32:27.598  4989  4989 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:27.603  4989  4989 I AndroidRuntime: Using default boot image
+12-02 22:32:27.603  4989  4989 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:27.743  4989  4989 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:28.796  4989  4989 D AndroidRuntime: Shutting down VM
+12-02 22:32:29.956  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:32:29.956  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:32:32.994  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login?bwp_smoke=1 - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and 
+12-02 22:32:33.065  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:32:33.065  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:32:36.085  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:32:48.415  5165  5165 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:32:48.419  5165  5165 I AndroidRuntime: Using default boot image
+12-02 22:32:48.419  5165  5165 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:32:48.513  5165  5165 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:32:49.536  5165  5165 D AndroidRuntime: Shutting down VM
+12-02 22:32:53.628  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:32:57.504  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:33:00.620  2530  2530 W BwpNative: Page failed to load: net::ERR_INTERNET_DISCONNECTED (-2)
+12-02 22:33:00.672  2530  2530 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:00.672  2530  2530 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 101552244, pluginId: BwpNative, methodName: getLastUrl
+12-02 22:33:00.673  2530  2530 V Capacitor: callback: 101552244, pluginId: BwpNative, methodName: getLastUrl, methodData: {}
+12-02 22:33:00.676  2530  2530 I Capacitor/Console: File:  - Line 334 - Msg: {"url":"https://bill.bwpexperts.com/login","detail":"net::ERR_INTERNET_DISCONNECTED (-2)"}
+12-02 22:33:00.774  5230  5230 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:00.778  5230  5230 I AndroidRuntime: Using default boot image
+12-02 22:33:00.778  5230  5230 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:00.901  5230  5230 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:01.272  2530  2530 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:01.272  2530  2530 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 101552245, pluginId: BwpNative, methodName: getLastUrl
+12-02 22:33:01.272  2530  2530 V Capacitor: callback: 101552245, pluginId: BwpNative, methodName: getLastUrl, methodData: {}
+12-02 22:33:01.274  2530  2530 I Capacitor/Console: File:  - Line 334 - Msg: {"url":"https://bill.bwpexperts.com/login","detail":"net::ERR_INTERNET_DISCONNECTED (-2)"}
+12-02 22:33:01.960  5230  5230 D AndroidRuntime: Shutting down VM
+12-02 22:33:02.869  5246  5246 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:02.873  5246  5246 I AndroidRuntime: Using default boot image
+12-02 22:33:02.873  5246  5246 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:02.967  5246  5246 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:03.991  5246  5246 D AndroidRuntime: Shutting down VM
+12-02 22:33:05.873  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:33:05.874  2530  2530 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:33:09.027  2530  2530 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:33:09.870  5356  5356 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:09.874  5356  5356 I AndroidRuntime: Using default boot image
+12-02 22:33:09.874  5356  5356 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:09.982  5356  5356 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:11.002  5356  5356 D AndroidRuntime: Shutting down VM
+12-02 22:33:14.914  2677  2677 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-02 22:33:17.055  5407  5407 D Capacitor: Registering plugin instance: BwpNative
+12-02 22:33:17.578  5407  5407 W BwpNative: Page failed to load: net::ERR_INTERNET_DISCONNECTED (-2)
+12-02 22:33:17.610  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:17.613  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 26107590, pluginId: BwpNative, methodName: getLastUrl
+12-02 22:33:17.614  5407  5407 V Capacitor: callback: 26107590, pluginId: BwpNative, methodName: getLastUrl, methodData: {}
+12-02 22:33:17.630  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"url":"https://bill.bwpexperts.com/login","detail":"net::ERR_INTERNET_DISCONNECTED (-2)"}
+12-02 22:33:18.262  5495  5495 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:18.277  5495  5495 I AndroidRuntime: Using default boot image
+12-02 22:33:18.277  5495  5495 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:18.425  5495  5495 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:19.436  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:19.487  5495  5495 D AndroidRuntime: Shutting down VM
+12-02 22:33:19.516  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 26107591, pluginId: BwpNative, methodName: getLastUrl
+12-02 22:33:19.516  5407  5407 V Capacitor: callback: 26107591, pluginId: BwpNative, methodName: getLastUrl, methodData: {}
+12-02 22:33:19.641  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"url":"https://bill.bwpexperts.com/login","detail":"net::ERR_INTERNET_DISCONNECTED (-2)"}
+12-02 22:33:22.484  5512  5512 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:22.487  5512  5512 I AndroidRuntime: Using default boot image
+12-02 22:33:22.487  5512  5512 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:22.582  5512  5512 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:23.622  5512  5512 D AndroidRuntime: Shutting down VM
+12-02 22:33:26.540  5529  5529 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:26.543  5529  5529 I AndroidRuntime: Using default boot image
+12-02 22:33:26.544  5529  5529 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:26.638  5529  5529 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:27.667  5529  5529 D AndroidRuntime: Shutting down VM
+12-02 22:33:28.578  5549  5549 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:28.581  5549  5549 I AndroidRuntime: Using default boot image
+12-02 22:33:28.581  5549  5549 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:28.680  5549  5549 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:29.704  5549  5549 D AndroidRuntime: Shutting down VM
+12-02 22:33:31.841  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:33:31.841  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:33:35.085  5407  5407 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:33:35.890  5630  5630 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:35.894  5630  5630 I AndroidRuntime: Using default boot image
+12-02 22:33:35.894  5630  5630 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:35.988  5630  5630 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:37.031  5630  5630 D AndroidRuntime: Shutting down VM
+12-02 22:33:37.984  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:37.986  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 7247917, pluginId: BwpNative, methodName: getAppInfo
+12-02 22:33:37.986  5407  5407 V Capacitor: callback: 7247917, pluginId: BwpNative, methodName: getAppInfo, methodData: {}
+12-02 22:33:37.995  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"appName":"BWP Billing","platform":"android","homeUrl":"https://bill.bwpexperts.com/login","version":"1.1.0","build":"27","lock":{"enabled":false,"delay":60,"available":false,"method":"your screen lock","unavailableReason":"Set up a screen lock (PIN, pattern or password) in your phone settings to use App lock."},"privacy
+12-02 22:33:40.314  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:40.315  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 7247918, pluginId: BwpNative, methodName: setPrivacyScreen
+12-02 22:33:40.316  5407  5407 V Capacitor: callback: 7247918, pluginId: BwpNative, methodName: setPrivacyScreen, methodData: {"enabled":false}
+12-02 22:33:40.318  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"enabled":false}
+12-02 22:33:40.348  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:40.349  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 7247919, pluginId: BwpNative, methodName: setPrivacyScreen
+12-02 22:33:40.350  5407  5407 V Capacitor: callback: 7247919, pluginId: BwpNative, methodName: setPrivacyScreen, methodData: {"enabled":true}
+12-02 22:33:40.351  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"enabled":true}
+12-02 22:33:40.426  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:40.430  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 7247920, pluginId: BwpNative, methodName: setLockEnabled
+12-02 22:33:40.430  5407  5407 V Capacitor: callback: 7247920, pluginId: BwpNative, methodName: setLockEnabled, methodData: {"enabled":true}
+12-02 22:33:40.432  5407  5407 D Capacitor: Sending plugin error: {"save":false,"callbackId":"7247920","pluginId":"BwpNative","methodName":"setLockEnabled","success":false,"error":{"message":"Set up a screen lock (PIN, pattern or password) in your phone settings to use App lock. App lock was not changed."}}
+12-02 22:33:40.436  5407  5407 E Capacitor/Console: File:  - Line 331 - Msg: [object Object]
+12-02 22:33:40.509  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:40.512  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 7247921, pluginId: BwpNative, methodName: clearCache
+12-02 22:33:40.512  5407  5407 V Capacitor: callback: 7247921, pluginId: BwpNative, methodName: clearCache, methodData: {}
+12-02 22:33:40.516  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: undefined
+12-02 22:33:40.795  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:33:40.795  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:33:43.734  5696  5696 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:43.738  5696  5696 I AndroidRuntime: Using default boot image
+12-02 22:33:43.738  5696  5696 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:43.832  5696  5696 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:44.568  5407  5407 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:33:44.851  5696  5696 D AndroidRuntime: Shutting down VM
+12-02 22:33:45.797  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:45.798  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 65918614, pluginId: BwpNative, methodName: getAppInfo
+12-02 22:33:45.798  5407  5407 V Capacitor: callback: 65918614, pluginId: BwpNative, methodName: getAppInfo, methodData: {}
+12-02 22:33:45.803  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"appName":"BWP Billing","platform":"android","homeUrl":"https://bill.bwpexperts.com/login","version":"1.1.0","build":"27","lock":{"enabled":false,"delay":60,"available":false,"method":"your screen lock","unavailableReason":"Set up a screen lock (PIN, pattern or password) in your phone settings to use App lock."},"privacy
+12-02 22:33:46.063  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:33:46.063  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:33:48.962  5737  5737 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:33:48.965  5737  5737 I AndroidRuntime: Using default boot image
+12-02 22:33:48.966  5737  5737 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:33:49.063  5737  5737 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:33:49.104  5407  5407 W Capacitor/Console: File: https://bill.bwpexperts.com/login - Line 0 - Msg: The resource https://bill.bwpexperts.com/wp-content/plugins/bwp-experts-billing/assets/fonts/MonaSansVF.woff2?v=1.4.3.1791712412 was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloa
+12-02 22:33:50.080  5737  5737 D AndroidRuntime: Shutting down VM
+12-02 22:33:51.263  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:51.264  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611871, pluginId: BwpNative, methodName: getAppInfo
+12-02 22:33:51.264  5407  5407 V Capacitor: callback: 91611871, pluginId: BwpNative, methodName: getAppInfo, methodData: {}
+12-02 22:33:51.273  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"appName":"BWP Billing","platform":"android","homeUrl":"https://bill.bwpexperts.com/login","version":"1.1.0","build":"27","lock":{"enabled":false,"delay":60,"available":true,"method":"your screen lock","unavailableReason":""},"privacy":{"enabled":true,"text":"Hide the app's content in the recent apps screen."},"latestVer
+12-02 22:33:53.276  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:53.279  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611872, pluginId: BwpNative, methodName: setLockDelay
+12-02 22:33:53.280  5407  5407 V Capacitor: callback: 91611872, pluginId: BwpNative, methodName: setLockDelay, methodData: {"seconds":0}
+12-02 22:33:53.281  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"delay":0}
+12-02 22:33:53.345  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:33:53.348  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611873, pluginId: BwpNative, methodName: setLockEnabled
+12-02 22:33:53.348  5407  5407 V Capacitor: callback: 91611873, pluginId: BwpNative, methodName: setLockEnabled, methodData: {"enabled":true}
+12-02 22:33:58.715  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"enabled":true}
+12-02 22:34:03.386  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:34:03.394  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611874, pluginId: BwpNative, methodName: getAppInfo
+12-02 22:34:03.394  5407  5407 V Capacitor: callback: 91611874, pluginId: BwpNative, methodName: getAppInfo, methodData: {}
+12-02 22:34:03.509  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"appName":"BWP Billing","platform":"android","homeUrl":"https://bill.bwpexperts.com/login","version":"1.1.0","build":"27","lock":{"enabled":true,"delay":0,"available":true,"method":"your screen lock","unavailableReason":""},"privacy":{"enabled":true,"text":"Hide the app's content in the recent apps screen."},"latestVersi
+12-02 22:34:07.382  5824  5824 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:07.390  5824  5824 I AndroidRuntime: Using default boot image
+12-02 22:34:07.390  5824  5824 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:07.640  5824  5824 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:08.667  5824  5824 D AndroidRuntime: Shutting down VM
+12-02 22:34:10.582  5841  5841 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:10.588  5841  5841 I AndroidRuntime: Using default boot image
+12-02 22:34:10.588  5841  5841 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:10.683  5841  5841 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:11.711  5841  5841 D AndroidRuntime: Shutting down VM
+12-02 22:34:13.747  5862  5862 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:13.752  5862  5862 I AndroidRuntime: Using default boot image
+12-02 22:34:13.752  5862  5862 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:13.970  5862  5862 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:15.000  5862  5862 D AndroidRuntime: Shutting down VM
+12-02 22:34:15.912  5877  5877 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:15.915  5877  5877 I AndroidRuntime: Using default boot image
+12-02 22:34:15.915  5877  5877 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:16.013  5877  5877 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:17.027  5877  5877 D AndroidRuntime: Shutting down VM
+12-02 22:34:18.212  5897  5897 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:18.216  5897  5897 I AndroidRuntime: Using default boot image
+12-02 22:34:18.216  5897  5897 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:18.314  5897  5897 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:19.331  5897  5897 D AndroidRuntime: Shutting down VM
+12-02 22:34:24.823  5936  5936 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:24.831  5936  5936 I AndroidRuntime: Using default boot image
+12-02 22:34:24.838  5936  5936 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:25.387  5936  5936 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:26.429  5936  5936 D AndroidRuntime: Shutting down VM
+12-02 22:34:27.353  5954  5954 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:27.357  5954  5954 I AndroidRuntime: Using default boot image
+12-02 22:34:27.357  5954  5954 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:27.455  5954  5954 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:28.481  5954  5954 D AndroidRuntime: Shutting down VM
+12-02 22:34:29.656  5974  5974 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:29.660  5974  5974 I AndroidRuntime: Using default boot image
+12-02 22:34:29.660  5974  5974 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:29.756  5974  5974 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:30.776  5974  5974 D AndroidRuntime: Shutting down VM
+12-02 22:34:31.642  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:34:31.645  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611875, pluginId: BwpNative, methodName: setLockEnabled
+12-02 22:34:31.645  5407  5407 V Capacitor: callback: 91611875, pluginId: BwpNative, methodName: setLockEnabled, methodData: {"enabled":false}
+12-02 22:34:36.618  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"enabled":false}
+12-02 22:34:37.359  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:34:37.362  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 91611876, pluginId: BwpNative, methodName: setLockDelay
+12-02 22:34:37.362  5407  5407 V Capacitor: callback: 91611876, pluginId: BwpNative, methodName: setLockDelay, methodData: {"seconds":60}
+12-02 22:34:37.364  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"delay":60}
+12-02 22:34:37.446  5407  5407 I Capacitor/Console: File:  - Line 350 - Msg: [object Object]
+12-02 22:34:37.447  5407  5407 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 61669262, pluginId: BwpNative, methodName: getAppInfo
+12-02 22:34:37.447  5407  5407 V Capacitor: callback: 61669262, pluginId: BwpNative, methodName: getAppInfo, methodData: {}
+12-02 22:34:37.456  5407  5407 I Capacitor/Console: File:  - Line 334 - Msg: {"appName":"BWP Billing","platform":"android","homeUrl":"https://bill.bwpexperts.com/login","version":"1.1.0","build":"27","lock":{"enabled":false,"delay":60,"available":true,"method":"your screen lock","unavailableReason":""},"privacy":{"enabled":true,"text":"Hide the app's content in the recent apps screen."},"latestVer
+12-02 22:34:37.515  6017  6017 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:37.520  6017  6017 I AndroidRuntime: Using default boot image
+12-02 22:34:37.520  6017  6017 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:37.624  6017  6017 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:38.647  6017  6017 D AndroidRuntime: Shutting down VM
+12-02 22:34:39.558  6033  6033 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:39.562  6033  6033 I AndroidRuntime: Using default boot image
+12-02 22:34:39.562  6033  6033 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:39.659  6033  6033 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:40.680  6033  6033 D AndroidRuntime: Shutting down VM
+12-02 22:34:41.592  6052  6052 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-02 22:34:41.596  6052  6052 I AndroidRuntime: Using default boot image
+12-02 22:34:41.596  6052  6052 I AndroidRuntime: Leaving lock profiling enabled
+12-02 22:34:41.690  6052  6052 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-02 22:34:42.709  6052  6052 D AndroidRuntime: Shutting down VM
+12-02 22:34:44.137  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:34:44.138  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+-----
+12-02 22:34:40.681   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.682   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.685   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.685   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.687  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.688  1472  1844 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:40.711   560  1969 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-02 22:34:40.722  1514  2097 W A       : (REDACTED) %s task was not run. Callback from Service received after client was disposed.
+12-02 22:34:40.725  1514  2097 W SearchServiceCore: Abort, client detached.
+12-02 22:34:40.781   560   591 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.047   560   836 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.047   560   836 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.049  1167  1855 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-02 22:34:41.673  6052  6052 W app_process: Unexpected CPU variant for x86: x86_64.
+12-02 22:34:41.673  6052  6052 W app_process: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, goldmont-without-sha-xsaves, tremont, kabylake, default
+12-02 22:34:41.674  6052  6052 W app_process: ClassLoaderContext shared library size mismatch. Expected=2, found=0 (PCL[]{PCL[/system/framework/android.test.base.jar*724373495]#PCL[/system/framework/android.test.mock.jar*1452759902]} | PCL[])
+12-02 22:34:41.675  6052  6052 W app_process: ClassLoaderContext classpath size mismatch. expected=0, found=1 (PCL[]{PCL[/system/framework/android.test.runner.jar*2496447986]#PCL[/system/framework/android.test.base.jar*724373495]} | PCL[/system/framework/android.test.runner.jar*2496447986])
+12-02 22:34:41.691  6052  6052 W UiAutomation: Created with deprecatead constructor, assumes DEFAULT_DISPLAY
+12-02 22:34:41.693   560  1969 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-02 22:34:41.694   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.694   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.694   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.695   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.696   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.697   913   913 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 22:34:41.715   560   651 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.716   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.718   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:41.721   913   913 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 22:34:42.707  6052  6052 W AccessibilityNodeInfoDumper: Fetch time: 3ms
+12-02 22:34:42.708   560  1961 W MagnificationConnectionManager: requestConnection duplicated request: connect=false, mConnectionState=DISCONNECTED
+12-02 22:34:42.709   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.709   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.710   913   913 W PageIndicator: Total number of pages invalid: 0. Assuming 1 page.
+12-02 22:34:42.711   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.711   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.714   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.715   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.717   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.720   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.721   560   560 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:42.724  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.725  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.726  1472  1843 W A       : Disposing empty manager. Did you forgot to subscribe observables?
+12-02 22:34:42.757   560  1265 W ActivityManager: Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+12-02 22:34:42.774  1514  2097 W A       : (REDACTED) %s task was not run. Callback from Service received after client was disposed.
+12-02 22:34:42.777  1514  2097 W SearchServiceCore: Abort, client detached.
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: No service published for: persistent_data_block
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: android.os.ServiceManager$ServiceNotFoundException: No service published for: persistent_data_block
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.ServiceManager.getServiceOrThrow(ServiceManager.java:203)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$81.createService(SystemServiceRegistry.java:1071)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$81.createService(SystemServiceRegistry.java:1068)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry$StaticServiceFetcher.getService(SystemServiceRegistry.java:2293)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.app.SystemServiceRegistry.getSystemService(SystemServiceRegistry.java:1812)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.app.ContextImpl.getSystemService(ContextImpl.java:2241)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.content.Context.getSystemService(Context.java:4503)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsStorage.isFactoryResetProtectionActive(LockSettingsStorage.java:629)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsService.enforceFrpNotActive(LockSettingsService.java:1257)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsService.setLockCredential(LockSettingsService.java:1835)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.internal.widget.LockPatternUtils.setLockCredential(LockPatternUtils.java:798)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsShellCommand.runClear(LockSettingsShellCommand.java:306)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsShellCommand.onCommand(LockSettingsShellCommand.java:131)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.modules.utils.BasicShellCommandHandler.exec(BasicShellCommandHandler.java:97)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.ShellCommand.exec(ShellCommand.java:38)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.server.locksettings.LockSettingsService.onShellCommand(LockSettingsService.java:2693)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.Binder.shellCommand(Binder.java:1230)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.Binder.onTransact(Binder.java:1043)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at com.android.internal.widget.ILockSettings$Stub.onTransact(ILockSettings.java:1137)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.Binder.execTransactInternal(Binder.java:1505)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: 	at android.os.Binder.execTransact(Binder.java:1444)
+12-02 22:34:43.588   560  1950 E SystemServiceRegistry: Manager wrapper not available: persistent_data_block
+12-02 22:34:43.588   560  1950 E LockSettingsStorage: Failed to get PersistentDataBlockManager
+12-02 22:34:43.589   560   651 W UserManagerService: Requested status bar icon for non-badged user 0
+12-02 22:34:43.606   560  1950 W SyntheticPasswordManager: Device does not support weaver
+12-02 22:34:43.607   176  4071 E keystore2: system/security/keystore2/src/error.rs:171 - system/security/keystore2/src/security_level.rs:684: Trying to call importKey
+12-02 22:34:43.607   176  4071 E keystore2: 
+12-02 22:34:43.607   176  4071 E keystore2: Caused by:
+12-02 22:34:43.607   176  4071 E keystore2:     Error::Km(r#ROLLBACK_RESISTANCE_UNAVAILABLE)
+12-02 22:34:43.607   560  1950 W SyntheticPasswordCrypto: Rollback-resistant keys unavailable.  Falling back to non-rollback-resistant key
+12-02 22:34:43.633   560   651 W UserManagerService: Requested status bar icon for non-badged user 0
+12-02 22:34:43.633   560   591 W ProcessStats: Tracking association SourceState{33f73c2 system/1000 ImpFg #7084} whose proc state 5 is better than process ProcessState{6aae4cb com.android.keychain/1000 pkg=com.android.keychain} proc state 14 (42 skipped)
+12-02 22:34:43.649  1167  1167 W TrustAgent: Ignoring trustlet Bluetooth's attempt to change its trust state to the current state which is false. [CONTEXT service_id=84 ]
+12-02 22:34:43.650  1167  1167 W TrustAgent: Ignoring trustlet Place's attempt to change its trust state to the current state which is false. [CONTEXT service_id=84 ]
+12-02 22:34:44.049   560   836 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:44.049   560   836 W IPCThreadState: Sending oneway calls to frozen process.
+12-02 22:34:44.050  1167  1856 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-02 22:34:44.137  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'payment'.
+12-02 22:34:44.138  5407  5407 W Capacitor/Console: File:  - Line 0 - Msg: Error with Permissions-Policy header: Unrecognized feature: 'usb'.
+12-02 22:34:45.625   560  5760 W KeySyncTask: Credentials are not set for user 0
