@@ -434,6 +434,11 @@ def t_app_lock():
         result = ask_lock(False)
         check('app lock: turned off after confirming with the PIN', result == '{"enabled":false}', result)
         settings_call("Capacitor.Plugins.BwpNative.setLockDelay({seconds: 60})")
+
+        # Screen readers: a page opened after unlocking must be readable too, not only the one that was open.
+        js("location.reload()")
+        readable = wait_for(lambda: 'Security' in texts(ui()) and texts(ui()), 25, 2)
+        check('app lock: pages opened after unlocking are readable by screen readers', bool(readable), texts(ui())[:6])
     finally:
         note('clear PIN: %s' % adb('shell', 'locksettings', 'clear', '--old', '1234').strip()[:80])
         for _ in range(3):
@@ -531,9 +536,9 @@ def t_logs():
 
 
 for label, test in [('site probe', t_probe), ('launch', t_launch), ('keyboard', t_keyboard), ('download', t_download), ('print', t_print),
-                    ('share', t_share), ('app settings', t_settings), ('shortcuts', t_shortcuts), ('app lock', t_app_lock),
-                    ('refresh', t_refresh), ('back', t_back), ('offline session', t_offline_session),
-                    ('offline start', t_offline_start), ('logs', t_logs)]:
+                    ('share', t_share), ('refresh', t_refresh), ('back', t_back), ('offline session', t_offline_session),
+                    ('offline start', t_offline_start), ('app settings', t_settings), ('shortcuts', t_shortcuts),
+                    ('app lock', t_app_lock), ('logs', t_logs)]:
     run(label, test)
 
 network(True)

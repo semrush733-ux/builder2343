@@ -1685,6 +1685,8 @@ public class BwpNativePlugin extends Plugin {
         WebView webView = getBridge().getWebView();
         if (webView != null) {
             webView.setVisibility(View.VISIBLE);
+            // Keyboard and screen-reader focus go back to the page.
+            webView.requestFocus();
             if (isLocalUrl(webView.getUrl())) {
                 applyTheme(shellColor, shellColor);
             } else {
@@ -1708,9 +1710,8 @@ public class BwpNativePlugin extends Plugin {
         final float dp = activity.getResources().getDisplayMetrics().density;
         FrameLayout root = new FrameLayout(activity);
         root.setBackgroundColor(shellColor);
-        // Takes every touch, so nothing behind it can be reached.
+        // Takes every touch, so nothing behind it can be reached (the page itself is hidden while locked).
         root.setClickable(true);
-        root.setFocusable(true);
 
         LinearLayout column = new LinearLayout(activity);
         column.setOrientation(LinearLayout.VERTICAL);
