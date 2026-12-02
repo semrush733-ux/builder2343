@@ -55,7 +55,7 @@ note "website ready after about ${WAITED}s"
 sleep 4
 xcrun simctl io "$UDID" screenshot "$OUT/ios-02-loaded.png" >/dev/null 2>&1 || true
 
-RUNNING=$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -c "UIKitApplication:$BUNDLE" || true)
+RUNNING=$(limited 60 xcrun simctl spawn "$UDID" launchctl list 2>/dev/null | grep -c "UIKitApplication:$BUNDLE" || true)
 check "app is still running at the end of the test (no crash)" "$([ "${RUNNING:-0}" -ge 1 ] && echo 1 || echo 0)" "process not found"
 
 CRASHES=$(ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -ciE "^App[-_.]" || true)
@@ -74,11 +74,8 @@ note "app log (filtered):"
 while IFS= read -r l; do note "  $l"; done < <(grep -iE "BwpNative|Loading app at|WebView loaded|error|fail|fatal|exception" "$OUT/ios-app.log" 2>/dev/null | cut -c1-220 | head -25)
 if [ "${RUNNING:-0}" -lt 1 ]; then
   note "system log for the app (last lines):"
-  while IFS= read -r l; do note "  $l"; done < <(xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "App" OR eventMessage CONTAINS "com.bwpexperts.billing"' 2>/dev/null | grep -iE "crash|exception|fatal|terminat|killed|denied|error" | cut -c1-230 | tail -20)
+  while IFS= read -r l; do note "  $l"; done < <(limited 60 xcrun simctl spawn "$UDID" log show --last 3m --style compact --predicate 'process == "App" OR eventMessage CONTAINS "com.bwpexperts.billing"' 2>/dev/null | grep -iE "crash|exception|fatal|terminat|killed|denied|error" | cut -c1-230 | tail -20)
 fi
-
-xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
-xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 
 PASSED=$(printf '%s\n' "${LINES[@]}" | grep -c "^PASS" || true)
 FAILED=$(printf '%s\n' "${LINES[@]}" | grep -c "^FAIL" || true)
@@ -91,4 +88,8 @@ FAILED=$(printf '%s\n' "${LINES[@]}" | grep -c "^FAIL" || true)
   printf '%s\n' "${LINES[@]}"
   echo '```'
 } > "$R"
+
+# The result is written first: a slow simulator shutdown must not lose it.
+limited 60 xcrun simctl terminate "$UDID" "$BUNDLE" >/dev/null 2>&1 || true
+limited 90 xcrun simctl shutdown "$UDID" >/dev/null 2>&1 || true
 exit 0

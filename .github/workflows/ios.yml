@@ -157,7 +157,7 @@ jobs:
               echo "--- Frameworks/"
               ls "$APP/Frameworks" 2>/dev/null || echo "(none - statically linked)"
               echo "--- BwpNativePlugin symbols in binary: $(strings "$APP/App" | grep -c BwpNativePlugin || true)"
-              echo "--- quick actions connected (SceneDelegate): $(strings "$APP/App" | grep -c BwpQuickAction || true)"
+              echo "--- quick actions connected (SceneDelegate): $(strings "$APP/App" | grep -c 'performActionForShortcutItem' || true)"
               echo "--- settings screen: $(ls "$APP/public" 2>/dev/null | grep -cE '^settings\.(html|js|css)$' || true) of 3 files"
               echo "--- AppIcon files: $(ls "$APP" | grep -c AppIcon || true)"
               echo "--- code signature: $(codesign -dv "$APP" 2>&1 | head -1 || true)"
@@ -220,7 +220,7 @@ jobs:
       - name: Simulator smoke test (start the app, load the site, screenshots)
         if: success()
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 18
         run: bash scripts/ci/ios_smoke.sh "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
 
       - name: Add the smoke test result to the release notes
