@@ -1,0 +1,5 @@
+2026-12-02 22:00:17.439 App[16351:51800] DiskCookieStorage changing policy from 2 to 0, cookie file: file:///Users/runner/Library/Developer/CoreSimulator/Devices/7F81FA48-EEA2-44A5-AC62-55FB6DDF82EA/data/Containers/Data/Application/CB4E9F70-F1E5-40F3-92C7-1FA1820AC554/Library/Cookies/com.bwpexperts.billing.binarycookies
+2026-12-02 22:00:18.158 App[16351:51800] BwpNative: ready (bridge script installed)
+2026-12-02 22:00:18.187 App[16351:51800] KeyboardPlugin: resize mode - native
+2026-12-02 22:00:32.188 App[16351:51800] BwpNative: page ready (bill.bwpexperts.com)
+2026-12-02 22:00:32.323 App[16351:51915] Accessory bar visible change 1
