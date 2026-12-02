@@ -178,6 +178,7 @@ public class BwpNativePlugin extends Plugin {
     private AuthDone authDone;
     private boolean promptActive = false;
     private long promptStartedAt = 0L;
+    private long promptEndedAt = 0L;
     private FrameLayout lockView;
     private TextView lockHint;
     private TextView lockStatus;
@@ -1485,7 +1486,12 @@ public class BwpNativePlugin extends Plugin {
             if (!isLocked()) {
                 showLockScreen();
             }
-            main.postDelayed(this::promptUnlockIfLocked, 400L);
+            // Coming straight back from our own prompt (cancelled with Back on older Android, where
+            // the PIN screen is a separate screen): wait for a tap on Unlock instead of asking again.
+            boolean justAnswered = SystemClock.elapsedRealtime() - promptEndedAt < 2000L;
+            if (!justAnswered) {
+                main.postDelayed(this::promptUnlockIfLocked, 400L);
+            }
         }
     }
 
@@ -1526,6 +1532,7 @@ public class BwpNativePlugin extends Plugin {
 
     private void finishAuth(boolean ok, int errorCode, String detail) {
         promptActive = false;
+        promptEndedAt = SystemClock.elapsedRealtime();
         if (!ok && sUnlocked && sBackgroundAt < 0) {
             AppCompatActivity activity = getActivity();
             if (activity != null && !activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {

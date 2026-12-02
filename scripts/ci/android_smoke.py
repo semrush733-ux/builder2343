@@ -330,7 +330,7 @@ def on_settings():
 
 def settings_call(expression):
     """Runs a BwpNative call on the settings screen and returns its answer as text."""
-    return js("Promise.resolve(" + expression + ").then(function(r){return JSON.stringify(r)}, function(e){return 'REJECTED ' + (e && e.message)})", True)
+    return js("Promise.resolve(" + expression + ").then(function(r){return JSON.stringify(r === undefined ? {} : r)}, function(e){return 'REJECTED ' + (e && e.message)})", True)
 
 
 def t_settings():
@@ -372,14 +372,26 @@ def t_shortcuts():
     time.sleep(2)
 
 
-def pin_screen():
-    return any('PIN' in t for t in texts(ui()))
+def focus():
+    """Window that has the focus. The phone's PIN screen is a secure window: screenshots of it are
+    black and its text cannot be read, so the tests type the PIN and judge by the outcome."""
+    found = re.findall(r'mCurrentFocus=(.*)', adb('shell', 'dumpsys', 'window'))
+    return found[0].strip()[-90:] if found else ''
 
 
 def enter_pin():
+    time.sleep(3.5)
+    note('focus while asking: %s' % focus())
     adb('shell', 'input', 'text', '1234')
     time.sleep(0.6)
     adb('shell', 'input', 'keyevent', '66')
+
+
+def ask_lock(enabled):
+    js("window.__lockResult = ''; Capacitor.Plugins.BwpNative.setLockEnabled({enabled: %s}).then(function(r){window.__lockResult = JSON.stringify(r)},"
+       " function(e){window.__lockResult = 'REJECTED ' + e.message})" % ('true' if enabled else 'false'))
+    enter_pin()
+    return wait_for(lambda: js("window.__lockResult || ''"), 20)
 
 
 def t_app_lock():
@@ -392,36 +404,30 @@ def t_app_lock():
             return
         time.sleep(2)
         settings_call("Capacitor.Plugins.BwpNative.setLockDelay({seconds: 0})")
-        js("window.__lockResult = ''; Capacitor.Plugins.BwpNative.setLockEnabled({enabled: true}).then(function(r){window.__lockResult = JSON.stringify(r)}, function(e){window.__lockResult = 'REJECTED ' + e.message})")
-        asked = wait_for(pin_screen, 15)
-        shot('13-app-lock-confirm')
-        if asked:
-            enter_pin()
-        result = wait_for(lambda: js("window.__lockResult || ''"), 20)
-        check('app lock: turning it on asks for the phone PIN first', bool(asked) and result == '{"enabled":true}', '%s | %s' % (bool(asked), result))
+        result = ask_lock(True)
+        check('app lock: turned on after confirming with the phone PIN', result == '{"enabled":true}', result)
+        if result != '{"enabled":true}':
+            return
 
         adb('shell', 'input', 'keyevent', '3')
         time.sleep(3)
         start_app()
-        prompted = wait_for(pin_screen, 15)
-        check('app lock: reopening the app asks for the PIN', bool(prompted), texts(ui())[:6])
-        back()
-        time.sleep(2)
-        tx = texts(ui())
+        time.sleep(3.5)
+        note('focus after reopening: %s' % focus())
+        back()  # cancels the PIN prompt; the app's own lock screen stays
+        tx = wait_for(lambda: 'Unlock' in texts(ui()) and texts(ui()), 12) or texts(ui())
         shot('14-lock-screen')
-        check('app lock: lock screen covers the app after cancelling', 'Unlock' in tx and 'Sign out instead' in tx, tx[:8])
+        check('app lock: reopening the app asks again and the lock screen covers the page',
+              'Unlock' in tx and 'Sign out instead' in tx and 'Not confirmed.' in tx, tx[:8])
+        check('app lock: the page behind the lock screen is not readable', not any('App settings' == t or 'Security' == t for t in tx), tx[:8])
         tap_text('Unlock')
-        if wait_for(pin_screen, 15):
-            enter_pin()
-        unlocked = wait_for(lambda: 'Sign out instead' not in texts(ui()), 20)
+        enter_pin()
+        unlocked = wait_for(lambda: 'Sign out instead' not in texts(ui()) and 'Security' in texts(ui()), 20)
         shot('15-unlocked')
         check('app lock: the PIN opens the app again', bool(unlocked), texts(ui())[:6])
 
-        js("window.__lockResult = ''; Capacitor.Plugins.BwpNative.setLockEnabled({enabled: false}).then(function(r){window.__lockResult = JSON.stringify(r)}, function(e){window.__lockResult = 'REJECTED ' + e.message})")
-        if wait_for(pin_screen, 15):
-            enter_pin()
-        result = wait_for(lambda: js("window.__lockResult || ''"), 20)
-        check('app lock: turning it off asks for the PIN and works', result == '{"enabled":false}', result)
+        result = ask_lock(False)
+        check('app lock: turned off after confirming with the PIN', result == '{"enabled":false}', result)
         settings_call("Capacitor.Plugins.BwpNative.setLockDelay({seconds: 60})")
     finally:
         note('clear PIN: %s' % adb('shell', 'locksettings', 'clear', '--old', '1234').strip()[:80])
