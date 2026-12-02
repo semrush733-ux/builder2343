@@ -1663,10 +1663,12 @@ public class BwpNativePlugin extends Plugin {
         setLockMessage("");
         lockView.setVisibility(View.VISIBLE);
         lockView.bringToFront();
-        // Screen readers must not read the page behind the lock screen either.
+        // The page behind the lock screen is not drawn and not reachable by screen readers.
+        // (Hidden, not removed from accessibility: the web view's screen-reader support then
+        // stays intact after unlocking.)
         WebView webView = getBridge().getWebView();
         if (webView != null) {
-            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            webView.setVisibility(View.INVISIBLE);
         }
         if (openDialog != null && openDialog.isShowing()) {
             openDialog.dismiss();
@@ -1682,7 +1684,7 @@ public class BwpNativePlugin extends Plugin {
         }
         WebView webView = getBridge().getWebView();
         if (webView != null) {
-            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            webView.setVisibility(View.VISIBLE);
             if (isLocalUrl(webView.getUrl())) {
                 applyTheme(shellColor, shellColor);
             } else {

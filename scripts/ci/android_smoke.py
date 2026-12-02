@@ -414,8 +414,13 @@ def t_app_lock():
         start_app()
         time.sleep(3.5)
         note('focus after reopening: %s' % focus())
-        back()  # cancels the PIN prompt; the app's own lock screen stays
-        tx = wait_for(lambda: 'Unlock' in texts(ui()) and texts(ui()), 12) or texts(ui())
+        # Back cancels the PIN prompt (the first press may only close its keyboard); the app's own
+        # lock screen must stay.
+        back()
+        tx = wait_for(lambda: 'Unlock' in texts(ui()) and texts(ui()), 6)
+        if not tx:
+            back()
+            tx = wait_for(lambda: 'Unlock' in texts(ui()) and texts(ui()), 10) or texts(ui())
         shot('14-lock-screen')
         check('app lock: reopening the app asks again and the lock screen covers the page',
               'Unlock' in tx and 'Sign out instead' in tx and 'Not confirmed.' in tx, tx[:8])
