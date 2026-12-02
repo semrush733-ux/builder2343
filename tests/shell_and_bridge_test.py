@@ -70,6 +70,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.send(200, '<html><title>Login</title><body>login</body></html>', dict(html, **{'Set-Cookie': 'bwpsession=abc123; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=86400'}))
         if path == '/logout':
             return self.send(200, '<html><title>Bye</title></html>', dict(html, **{'Set-Cookie': 'bwpsession=; Path=/; Secure; HttpOnly; Max-Age=0'}))
+        if path == '/portal-layout':
+            # Same structure as the real portal's side menu (templates/layout.php).
+            return self.send(200, '<html><title>Portal</title><body><aside class="sidebar" id="sidebar"><nav class="nav">'
+                             '<a class="nav-item" href="/">Dashboard</a></nav></aside><main id="main">content</main></body></html>', html)
+        if path == '/auth-layout':
+            # Same structure as the real sign-in page (templates/layout-auth.php).
+            return self.send(200, '<html><title>Sign in</title><body class="auth-body"><main class="auth"><div class="auth-main">form</div>'
+                             '<p class="auth-foot">Authorised users only.</p></main></body></html>', html)
         if path.startswith('/files/') or path.startswith('/export/'):
             if not logged_in or path == '/files/expired.pdf':
                 return self.send(302, b'', {'Location': '/login'})
@@ -95,7 +103,7 @@ def local(route, request):
 
 STUB = '''
 window.__calls = [];
-(function(){ var methods=['saveFile','printPage','share','setTheme','setRefreshAllowed','pageReady','setScreenSecure','openExternal','getLastUrl'];
+(function(){ var methods=['saveFile','printPage','share','setTheme','setRefreshAllowed','pageReady','setScreenSecure','openExternal','getLastUrl','openSettings','haptic'];
  var p={}; methods.forEach(function(m){ p[m]=function(a){ var rec={m:m,a:a}; try{ var all=JSON.parse(sessionStorage.getItem('calls')||'[]'); all.push({m:m,a:(m==='saveFile'?{name:a.name,mime:a.mime,len:a.data.length,data:a.data.slice(0,4000)}:a)}); sessionStorage.setItem('calls',JSON.stringify(all)); }catch(e){} window.__calls.push(rec); return Promise.resolve(m==='getLastUrl'?{url:'https://bill.bwpexperts.com/invoices/77'}:{}); }; });
  window.Capacitor={Plugins:{BwpNative:p}}; })();
 '''
@@ -218,7 +226,7 @@ with sync_playwright() as p:
     page.on('pageerror', lambda e: errors.append('bridge: ' + str(e)))
     popups = []; ctx.on('page', lambda pg: popups.append(pg))
     page.goto(SITE + '/login'); page.goto(SITE + '/'); page.wait_for_timeout(1300)
-    check('bridge: loaded once', page.evaluate("!!window.__bwp && window.__bwp.version") == '1.0.0')
+    check('bridge: loaded once', page.evaluate("!!window.__bwp && window.__bwp.version") == '1.1.0')
     check('bridge: pageReady sent', len(calls(page, 'pageReady')) >= 1)
     th = calls(page, 'setTheme')
     check('bridge: status bar colour = header colour, bottom = footer colour', th and th[-1]['a'] == {'top': '#014f4a', 'bottom': '#222222'}, th)
@@ -324,6 +332,87 @@ with sync_playwright() as p:
     r = page.evaluate("window.__bwp.call('getLastUrl', {})")
     sent = page.evaluate("window.__sent.map(function(m){return m.method})")
     check('ios channel: request / reply round trip', r == {'echo': 'getLastUrl'} and 'pageReady' in sent, (r, sent))
+    ctx.close()
+
+    # ---------------- "App settings" entry in the portal menu and on the sign-in page
+    ctx = new_ctx(); page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('settings entry: ' + str(e)))
+    page.goto(SITE + '/portal-layout'); page.wait_for_timeout(500)
+    entry = page.evaluate("(function(){var a=document.querySelector('#sidebar nav.nav a.nav-item[data-bwp-app-settings]');"
+                          "return a ? {text: a.textContent, icon: !!a.querySelector('svg.icon'), last: a === a.parentNode.lastElementChild,"
+                          "section: a.previousElementSibling && a.previousElementSibling.className} : null})()")
+    check('settings entry: last item of the portal side menu, with icon and "App" section', entry == {'text': 'App settings', 'icon': True, 'last': True, 'section': 'nav-section'}, entry)
+    page.click('[data-bwp-app-settings]'); page.wait_for_timeout(300)
+    check('settings entry: a tap asks the app to open its settings (page stays)', len(calls(page, 'openSettings')) == 1 and page.url == SITE + '/portal-layout', (calls(page, 'openSettings'), page.url))
+    page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted: true}))"); page.wait_for_timeout(200)
+    check('settings entry: added only once', page.evaluate("document.querySelectorAll('[data-bwp-app-settings]').length") == 1)
+    page.goto(SITE + '/auth-layout'); page.wait_for_timeout(500)
+    check('settings entry: link on the sign-in page', page.evaluate("(function(){var a=document.querySelector('main.auth p.auth-foot a[data-bwp-app-settings]');return a ? a.textContent : ''})()") == 'App settings')
+    page.goto(SITE + '/'); page.wait_for_timeout(400)
+    check('settings entry: none on pages without the portal layout', page.evaluate("document.querySelectorAll('[data-bwp-app-settings]').length") == 0)
+    ctx.close()
+
+    # ---------------- iPhone: navigator.vibrate becomes a native haptic tap
+    ctx = browser.new_context(ignore_https_errors=True, viewport={'width': 390, 'height': 800})
+    ctx.add_init_script(IOS_CHANNEL + "\ntry { delete Navigator.prototype.vibrate; } catch (e) {}")
+    ctx.add_init_script(BRIDGE.replace('"platform": "android"', '"platform": "ios"'))
+    page = ctx.new_page(); page.goto(SITE + '/'); page.wait_for_timeout(500)
+    r = page.evaluate("typeof navigator.vibrate === 'function' && navigator.vibrate([40, 60, 40])")
+    page.wait_for_timeout(100)
+    sent = page.evaluate("window.__sent.filter(function(m){return m.method === 'haptic'}).length")
+    check('iphone: navigator.vibrate() gives a haptic tap', r is True and sent == 1, (r, sent))
+    ctx.close()
+
+    # ---------------- the app's own settings screen (src/settings.html) with a recording plugin
+    SETTINGS_PLUGIN = """
+    window.__calls = []; window.__deny = false;
+    window.__info = %s;
+    function rec(m, a) { window.__calls.push([m, a || null]); }
+    window.Capacitor = { Plugins: { BwpNative: {
+      getAppInfo: function () { rec('getAppInfo'); return Promise.resolve(JSON.parse(JSON.stringify(window.__info))); },
+      setLockEnabled: function (a) { rec('setLockEnabled', a); return window.__deny ? Promise.reject(new Error('Not confirmed. App lock was not changed.')) : Promise.resolve({ enabled: a.enabled }); },
+      setLockDelay: function (a) { rec('setLockDelay', a); return Promise.resolve({ delay: a.seconds }); },
+      setPrivacyScreen: function (a) { rec('setPrivacyScreen', a); return Promise.resolve({ enabled: a.enabled }); },
+      clearCache: function () { rec('clearCache'); return Promise.resolve({}); },
+      share: function (a) { rec('share', a); return Promise.resolve({}); },
+      openExternal: function (a) { rec('openExternal', a); return Promise.resolve({}); },
+      closeSettings: function () { rec('closeSettings'); return Promise.resolve({}); }
+    } } };
+    """
+    info = {'appName': 'BWP Billing', 'platform': 'android', 'version': '1.1.0', 'build': '23', 'homeUrl': SITE + '/login',
+            'lock': {'enabled': False, 'delay': 60, 'available': True, 'method': 'your fingerprint or screen lock', 'unavailableReason': ''},
+            'privacy': {'enabled': True, 'text': "Hide the app's content in the recent apps screen."},
+            'latestVersionUrl': 'https://github.com/x/y/releases/tag/android-latest', 'shareText': 'Get the app: https://example.org/BWP-Billing.apk'}
+    ctx = new_ctx(bridge=False); ctx.add_init_script(SETTINGS_PLUGIN % json.dumps(info)); page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('settings: ' + str(e)))
+    page.goto('https://localhost/settings.html'); page.wait_for_timeout(500)
+    rec_calls = lambda: page.evaluate('window.__calls')
+    check('settings: shows the app version', page.inner_text('#app-version') == 'Version 1.1.0 (build 23)', page.inner_text('#app-version'))
+    check('settings: lock off, "Lock after" disabled until it is on', page.evaluate("!document.getElementById('lock-enabled').checked && document.getElementById('lock-delay').disabled"))
+    check('settings: lock text names the method', page.inner_text('#lock-text') == 'Ask for your fingerprint or screen lock when you open the app.', page.inner_text('#lock-text'))
+    page.screenshot(path=SHOTS + '/settings.png', full_page=True)
+    page.evaluate("window.__deny = true"); page.click('#lock-row'); page.wait_for_timeout(300)
+    check('settings: a refused confirmation leaves the lock off and says why',
+          not page.evaluate("document.getElementById('lock-enabled').checked") and 'not changed' in page.inner_text('#status'), page.inner_text('#status'))
+    page.evaluate("window.__deny = false"); page.click('#lock-row'); page.wait_for_timeout(300)
+    check('settings: turning the lock on (after confirmation) enables "Lock after"',
+          page.evaluate("document.getElementById('lock-enabled').checked && !document.getElementById('lock-delay').disabled") and page.inner_text('#status') == 'App lock is on')
+    page.select_option('#lock-delay', '300'); page.wait_for_timeout(300)
+    check('settings: "Lock after" saved and shown', ['setLockDelay', {'seconds': 300}] in rec_calls() and page.inner_text('#delay-value') == 'After 5 minutes', page.inner_text('#delay-value'))
+    page.click('#privacy-enabled'); page.wait_for_timeout(300)
+    check('settings: privacy screen switch', ['setPrivacyScreen', {'enabled': False}] in rec_calls() and not page.evaluate("document.getElementById('privacy-enabled').checked"))
+    page.click('#clear-cache'); page.click('#share-app'); page.click('#latest-version'); page.wait_for_timeout(300)
+    names = [c[0] for c in rec_calls()]
+    check('settings: clear cache, share and latest version call the app', 'clearCache' in names and 'share' in names and ['openExternal', {'url': info['latestVersionUrl']}] in rec_calls(), names)
+    page.click('#back'); page.wait_for_timeout(200)
+    check('settings: Back returns to the portal through the app', 'closeSettings' in [c[0] for c in rec_calls()])
+    page.screenshot(path=SHOTS + '/settings-lock-on.png', full_page=True)
+    ctx.close()
+
+    ctx = new_ctx(bridge=False); page = ctx.new_page()
+    page.on('pageerror', lambda e: errors.append('settings outside the app: ' + str(e)))
+    page.goto('https://localhost/settings.html'); page.wait_for_timeout(400)
+    check('settings: outside the app it says so instead of showing switches', page.is_visible('#not-in-app') and page.is_hidden('#group-security'))
     ctx.close()
 
     # ---------------- bridge must stay out of other websites

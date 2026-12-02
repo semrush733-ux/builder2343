@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated: BWP Billing home-screen shortcut icon (see BwpNativePlugin.installShortcuts). -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/bwp_shortcut_background" />
+    <foreground android:drawable="@drawable/bwp_shortcut_bell_foreground" />
+</adaptive-icon>

@@ -314,6 +314,128 @@ def t_share():
         time.sleep(1.5)
 
 
+def tap_text(label):
+    """Taps the first element on screen whose text is exactly `label`."""
+    m = re.search(r'text="%s"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"' % re.escape(label), ui())
+    if not m:
+        return False
+    x1, y1, x2, y2 = map(int, m.groups())
+    adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+    return True
+
+
+def on_settings():
+    return 'localhost/settings.html' in url()
+
+
+def settings_call(expression):
+    """Runs a BwpNative call on the settings screen and returns its answer as text."""
+    return js("Promise.resolve(" + expression + ").then(function(r){return JSON.stringify(r)}, function(e){return 'REJECTED ' + (e && e.message)})", True)
+
+
+def t_settings():
+    entry = js("(function(){var e=document.querySelector('[data-bwp-app-settings]');return e?e.textContent:''})()")
+    check('website shows the "App settings" entry', bool(entry), entry)
+    js("window.__bwp.openSettings()")
+    check('App settings screen opens from the website', bool(wait_for(on_settings, 15)), url())
+    time.sleep(2)
+    info = js("JSON.stringify({ready: !document.getElementById('group-security').hidden, version: document.getElementById('app-version').textContent,"
+              "lock: document.getElementById('lock-text').textContent, privacy: document.getElementById('privacy-enabled').checked,"
+              "share: !document.getElementById('share-app').hidden, latest: !document.getElementById('latest-version').hidden})")
+    note('settings screen: %s' % info)
+    st = json.loads(info) if isinstance(info, str) and info.startswith('{') else {}
+    check('settings screen talks to the app (version shown)', st.get('ready') is True and 'Version 1.1' in st.get('version', ''), info)
+    check('privacy screen is on by default (Android 13+)', st.get('privacy') is True, info)
+    shot('12-app-settings')
+    off = settings_call("Capacitor.Plugins.BwpNative.setPrivacyScreen({enabled: false})")
+    on = settings_call("Capacitor.Plugins.BwpNative.setPrivacyScreen({enabled: true})")
+    check('privacy screen switches off and on', off == '{"enabled":false}' and on == '{"enabled":true}', '%s / %s' % (off, on))
+    refused = settings_call("Capacitor.Plugins.BwpNative.setLockEnabled({enabled: true})")
+    check('app lock is refused while the phone has no screen lock', isinstance(refused, str) and refused.startswith('REJECTED') and 'screen lock' in refused, refused)
+    cache = settings_call("Capacitor.Plugins.BwpNative.clearCache()")
+    check('clear cache answers', isinstance(cache, str) and not cache.startswith('REJECTED'), cache)
+    back()
+    check('Back from App settings returns to the website', bool(wait_for(on_site, 25)), url())
+    time.sleep(2)
+
+
+def t_shortcuts():
+    out = adb('shell', 'dumpsys', 'shortcut', timeout=60)
+    at = out.find('Package: ' + PKG)
+    block = out[at:at + 30000] if at != -1 else ''
+    found = [i for i in ['new-sale', 'notifications', 'search', 'settings'] if ('id=' + i) in block]
+    check('home-screen shortcuts registered (long-press the icon)', len(found) == 4, found)
+    adb('shell', 'am', 'start', '-W', '-a', 'com.bwpexperts.billing.nativeplugin.APP_SETTINGS', '-n', '%s/.MainActivity' % PKG)
+    check('"App settings" shortcut opens the settings screen', bool(wait_for(on_settings, 15)), url())
+    back()
+    wait_for(on_site, 25)
+    time.sleep(2)
+
+
+def pin_screen():
+    return any('PIN' in t for t in texts(ui()))
+
+
+def enter_pin():
+    adb('shell', 'input', 'text', '1234')
+    time.sleep(0.6)
+    adb('shell', 'input', 'keyevent', '66')
+
+
+def t_app_lock():
+    """End to end with a temporary PIN on the emulator: turn on, lock, cancel, unlock, turn off."""
+    note('set PIN: %s' % adb('shell', 'locksettings', 'set-pin', '1234').strip()[:80])
+    try:
+        js("window.__bwp.openSettings()")
+        if not wait_for(on_settings, 15):
+            check('app lock: settings screen opens', False, url())
+            return
+        time.sleep(2)
+        settings_call("Capacitor.Plugins.BwpNative.setLockDelay({seconds: 0})")
+        js("window.__lockResult = ''; Capacitor.Plugins.BwpNative.setLockEnabled({enabled: true}).then(function(r){window.__lockResult = JSON.stringify(r)}, function(e){window.__lockResult = 'REJECTED ' + e.message})")
+        asked = wait_for(pin_screen, 15)
+        shot('13-app-lock-confirm')
+        if asked:
+            enter_pin()
+        result = wait_for(lambda: js("window.__lockResult || ''"), 20)
+        check('app lock: turning it on asks for the phone PIN first', bool(asked) and result == '{"enabled":true}', '%s | %s' % (bool(asked), result))
+
+        adb('shell', 'input', 'keyevent', '3')
+        time.sleep(3)
+        start_app()
+        prompted = wait_for(pin_screen, 15)
+        check('app lock: reopening the app asks for the PIN', bool(prompted), texts(ui())[:6])
+        back()
+        time.sleep(2)
+        tx = texts(ui())
+        shot('14-lock-screen')
+        check('app lock: lock screen covers the app after cancelling', 'Unlock' in tx and 'Sign out instead' in tx, tx[:8])
+        tap_text('Unlock')
+        if wait_for(pin_screen, 15):
+            enter_pin()
+        unlocked = wait_for(lambda: 'Sign out instead' not in texts(ui()), 20)
+        shot('15-unlocked')
+        check('app lock: the PIN opens the app again', bool(unlocked), texts(ui())[:6])
+
+        js("window.__lockResult = ''; Capacitor.Plugins.BwpNative.setLockEnabled({enabled: false}).then(function(r){window.__lockResult = JSON.stringify(r)}, function(e){window.__lockResult = 'REJECTED ' + e.message})")
+        if wait_for(pin_screen, 15):
+            enter_pin()
+        result = wait_for(lambda: js("window.__lockResult || ''"), 20)
+        check('app lock: turning it off asks for the PIN and works', result == '{"enabled":false}', result)
+        settings_call("Capacitor.Plugins.BwpNative.setLockDelay({seconds: 60})")
+    finally:
+        note('clear PIN: %s' % adb('shell', 'locksettings', 'clear', '--old', '1234').strip()[:80])
+        for _ in range(3):
+            if PKG in resumed():
+                break
+            back()
+            time.sleep(1.5)
+        if on_settings():
+            back()
+        wait_for(on_site, 25)
+        time.sleep(2)
+
+
 def t_refresh():
     js("window.__bwpMarker = 1; window.scrollTo(0, 0)")
     size = re.search(r'(\d+)x(\d+)', adb('shell', 'wm', 'size'))
@@ -398,7 +520,8 @@ def t_logs():
 
 
 for label, test in [('site probe', t_probe), ('launch', t_launch), ('keyboard', t_keyboard), ('download', t_download), ('print', t_print),
-                    ('share', t_share), ('refresh', t_refresh), ('back', t_back), ('offline session', t_offline_session),
+                    ('share', t_share), ('app settings', t_settings), ('shortcuts', t_shortcuts), ('app lock', t_app_lock),
+                    ('refresh', t_refresh), ('back', t_back), ('offline session', t_offline_session),
                     ('offline start', t_offline_start), ('logs', t_logs)]:
     run(label, test)
 

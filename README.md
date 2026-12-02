@@ -27,7 +27,8 @@ Mac with Xcode. No Mac or Android Studio of your own is needed for a build.
 | iOS: Xcode project, simulator build, device archive, IPA | **Built in CI.** The IPA is unsigned until Apple signing is added (section 9) |
 | Android app on an emulator | Smoke-tested in CI on every build (`scripts/ci/android_smoke.py`), result in the release notes |
 | iOS app on a simulator | Smoke-tested in CI on every build (`scripts/ci/ios_smoke.sh`), result in the release notes |
-| Launch / offline / error screens and bridge script (`src/`) | Tested in a browser against a mock site with a strict security policy (`tests/`, 42 checks) |
+| Launch / offline / error screens, settings screen and bridge script (`src/`) | Tested in a browser against a mock site with a strict security policy (`tests/`, 64 checks) |
+| App lock (turn on, lock, cancel, unlock with the PIN, turn off) | Tested on the Android emulator with a temporary PIN in every build |
 | **Real phone** (Android or iPhone) | **Not tested** |
 | **Logged-in flows** on the real site (sales, refunds, expenses, uploads, invoices...) | **Not tested** - the tests never log in. Use `docs/TEST_CHECKLIST.md` |
 
@@ -35,8 +36,12 @@ Mac with Xcode. No Mac or Android Studio of your own is needed for a build.
 
 Every push to `main` builds both apps and replaces these two releases of the repository:
 
-- `.../releases/tag/android-latest` - `app-debug.apk`, `app-release-unsigned.apk` (or signed `app-release.apk`), `app-release.aab`, `android-studio-project.zip`
+- `.../releases/tag/android-latest` - **`BWP-Billing.apk` (install this one)**, `app-debug.apk` (for testing, web debugging on), `app-release-unsigned.apk` (or signed `app-release.apk`), `app-release.aab`, `android-studio-project.zip`
 - `.../releases/tag/ios-latest` - `BWP-Billing-unsigned.ipa` (or signed `BWP-Billing.ipa`), `ios-xcode-project.zip`
+
+`BWP-Billing.apk` is the release build, ready to install. Without the signing secrets (section 6) it
+is signed with a new one-time key in every build, so a phone with an older build installed needs
+that app removed first; with the secrets, every update installs over the previous one.
 
 The release notes contain the build report (versions, permissions, bundle contents) and the smoke
 test result. Screenshots from the smoke tests are on the branches `ci-smoke-android` and `ci-smoke-ios`.
@@ -73,7 +78,8 @@ bwp-billing-app/
     index.html                 launch screen ("Loading your dashboard...")
     error.html                 "No Internet Connection" / "We couldn't connect" screen
     shell.css, shell.js        logic + style of those two screens
-    bwp-bridge.js              script injected into the website (downloads, print, share...)
+    bwp-bridge.js              script injected into the website (downloads, print, share, "App settings" entry...)
+    settings.html/.js/.css     the app's own settings screen (app lock, privacy screen, cache, version)
     logo.png
   assets/                    logo + icon / splash source images
   plugins/bwp-native/        ALL custom native code, as a local Capacitor plugin
@@ -119,7 +125,27 @@ Native features:
 | Keyboard never hides the focused field | yes | yes |
 | Deep links `https://bill.bwpexperts.com/...` | prepared | prepared |
 | Screenshot blocking per screen | prepared, off | hook only |
+| **App lock** (off until turned on in App settings) | fingerprint / face / PIN, pattern or password | Face ID / Touch ID / passcode |
+| **Privacy screen**: content hidden in the recent apps / app switcher | on (Android 13+); optional before that, also blocks screenshots | on |
+| **Home-screen shortcuts** (long-press the icon): New sale, Notifications, Search, App settings | yes | yes |
+| **App settings screen**: lock, lock delay, privacy, clear cache, share the app, latest version, version number | yes | yes |
+| Vibration when the portal shows a new notification | yes | haptic tap |
 | Push notifications | documented, not built | documented, not built |
+
+### App settings, app lock and shortcuts (version 1.1.0)
+
+- **Opening App settings:** "App settings" at the end of the portal's side menu, the link under the
+  sign-in form, or the "App settings" home-screen shortcut. Everything there is stored on the phone.
+- **App lock:** turning it on, off, or changing "Lock after" first asks for the fingerprint / face /
+  phone PIN. The app then locks when it opens and when it was in the background longer than the
+  chosen time (Immediately, 1, 5 or 15 minutes). The lock screen has **Sign out instead** for anyone
+  who cannot unlock: it deletes the login session from the phone and opens the sign-in page (if the
+  phone no longer has a screen lock, App lock is turned off at the same time).
+- **Shortcuts:** `quickActions` in `src/app-config.json` (`path` is relative to the website; at most 4).
+  Android builds them in the app; iOS gets them in Info.plist from `scripts/configure-native.mjs`,
+  which also connects them in `SceneDelegate.swift`.
+- **Version:** `version` in `package.json` is the version shown in the app; the build number is the
+  GitHub Actions run number.
 
 ## 2. Requirements
 

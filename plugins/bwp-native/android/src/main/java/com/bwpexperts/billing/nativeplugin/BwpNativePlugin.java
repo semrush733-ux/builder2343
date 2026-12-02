@@ -6,7 +6,17 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
@@ -18,6 +28,9 @@ import android.print.PrintManager;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -27,19 +40,33 @@ import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.URLUtil;
 import android.webkit.WebBackForwardList;
+import android.webkit.WebStorage;
 import android.webkit.WebView;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
+import androidx.core.content.pm.PackageInfoCompat;
+import androidx.core.content.pm.ShortcutInfoCompat;
+import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.graphics.drawable.IconCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.WebViewCompat;
@@ -88,6 +115,10 @@ import java.util.concurrent.Executors;
  *  - file inputs: camera OR gallery/files chooser
  *  - deep links (https://bill.bwpexperts.com/...)
  *  - optional screenshot protection per screen (off by default)
+ *  - app lock: fingerprint / face / screen lock when the app opens (off by default, see settings)
+ *  - privacy screen: the app's content is hidden in the recent apps screen
+ *  - home-screen shortcuts (long-press the app icon), from app-config.json -> quickActions
+ *  - the app's own settings screen (src/settings.html), opened from the portal menu
  */
 @CapacitorPlugin(name = "BwpNative")
 public class BwpNativePlugin extends Plugin {
@@ -123,6 +154,45 @@ public class BwpNativePlugin extends Plugin {
     private int topColor = Color.WHITE;
     private int bottomColor = Color.WHITE;
 
+    // App lock, privacy screen and the settings screen. Stored on the phone only.
+    private static final String PREFS = "bwp_native";
+    private static final String KEY_LOCK = "lock_enabled";
+    private static final String KEY_LOCK_DELAY = "lock_delay_seconds";
+    private static final String KEY_PRIVACY = "privacy_screen";
+    private static final int DEFAULT_LOCK_DELAY = 60;
+    private static final int[] LOCK_DELAYS = { 0, 60, 300, 900 };
+    // Fingerprint / face, with the phone's PIN, pattern or password as the alternative.
+    private static final int AUTHENTICATORS =
+        BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
+    static final String ACTION_APP_SETTINGS = "com.bwpexperts.billing.nativeplugin.APP_SETTINGS";
+    private static final String SETTINGS_PAGE = "settings.html";
+    private static final int INK = Color.parseColor("#0E2B2F");
+    private static final int INK_SOFT = Color.parseColor("#4B6663");
+
+    // Kept for the whole app process: a recreated screen stays unlocked, a restarted app starts locked.
+    private static boolean sUnlocked = false;
+    private static long sBackgroundAt = -1L;
+
+    private SharedPreferences prefs;
+    private BiometricPrompt biometricPrompt;
+    private AuthDone authDone;
+    private boolean promptActive = false;
+    private long promptStartedAt = 0L;
+    private FrameLayout lockView;
+    private TextView lockHint;
+    private TextView lockStatus;
+    private boolean pathSecure = false;
+    private AlertDialog openDialog;
+    private String latestVersionUrl = "";
+    private String shareText = "";
+    private int pageTop = Color.WHITE;
+    private int pageBottom = Color.WHITE;
+
+    /** Answer of one fingerprint / face / screen-lock prompt. */
+    private interface AuthDone {
+        void done(boolean ok, String message);
+    }
+
     private final Runnable stopRefreshing = () -> {
         if (swipe != null) {
             swipe.setRefreshing(false);
@@ -136,10 +206,13 @@ public class BwpNativePlugin extends Plugin {
         readConfig();
         final AppCompatActivity activity = getActivity();
         final WebView webView = getBridge().getWebView();
+        prefs = getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
 
         // The keyboard must resize the page, never cover the focused field.
         activity.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
 
+        // First, so that a locked app never shows the page, not even for a moment.
+        step("app lock", () -> installAppLock(activity));
         step("native channel", () -> installNativeChannel(webView));
         step("page errors", this::installWebViewClient);
         step("bridge script", () -> installBridgeScript(webView));
@@ -150,6 +223,8 @@ public class BwpNativePlugin extends Plugin {
         step("file chooser", () -> installFileChooser(webView));
         step("page listener", this::installPageListener);
         step("theme", () -> applyTheme(shellColor, shellColor));
+        step("privacy screen", this::applyWindowSecurity);
+        step("shortcuts", () -> installShortcuts(activity));
         step("deep link", () -> openDeepLink(activity.getIntent(), true));
     }
 
@@ -177,6 +252,19 @@ public class BwpNativePlugin extends Plugin {
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         openDeepLink(intent, false);
+    }
+
+    @Override
+    protected void handleOnStart() {
+        super.handleOnStart();
+        checkLockOnReturn();
+    }
+
+    @Override
+    protected void handleOnStop() {
+        super.handleOnStop();
+        // When the app left the screen. Not while it is locked: a screen-lock prompt also stops it.
+        sBackgroundAt = sUnlocked ? SystemClock.elapsedRealtime() : -1L;
     }
 
     private void readConfig() {
@@ -210,6 +298,12 @@ public class BwpNativePlugin extends Plugin {
         }
         topColor = shellColor;
         bottomColor = shellColor;
+        pageTop = shellColor;
+        pageBottom = shellColor;
+        String latest = getConfig().getString("latestVersionUrlAndroid", "");
+        latestVersionUrl = latest == null ? "" : latest;
+        String share = getConfig().getString("shareText", "");
+        shareText = share == null ? "" : share;
     }
 
     // ------------------------------------------------------------------ channel between the website and this plugin
@@ -373,6 +467,14 @@ public class BwpNativePlugin extends Plugin {
                 case "getLastUrl":
                     doGetLastUrl(call);
                     break;
+                case "openSettings":
+                    main.post(this::openSettingsPage);
+                    call.resolve();
+                    break;
+                case "haptic":
+                    main.post(() -> getBridge().getWebView().performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP));
+                    call.resolve();
+                    break;
                 default:
                     call.reject("Unknown method: " + method);
             }
@@ -466,6 +568,109 @@ public class BwpNativePlugin extends Plugin {
     @PluginMethod
     public void getLastUrl(PluginCall call) {
         fromCapacitor("getLastUrl", call);
+    }
+
+    @PluginMethod
+    public void openSettings(PluginCall call) {
+        fromCapacitor("openSettings", call);
+    }
+
+    @PluginMethod
+    public void haptic(PluginCall call) {
+        fromCapacitor("haptic", call);
+    }
+
+    // ------------------------------------------------------------------ settings screen (src/settings.html)
+    // These methods are only used by the app's own settings screen. Every change to the app lock
+    // asks for the fingerprint / face / screen lock first.
+
+    @PluginMethod
+    public void getAppInfo(final PluginCall call) {
+        getActivity().runOnUiThread(() -> call.resolve(appInfo()));
+    }
+
+    @PluginMethod
+    public void setLockEnabled(final PluginCall call) {
+        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            if (enabled == lockEnabled()) {
+                JSObject same = new JSObject();
+                same.put("enabled", enabled);
+                call.resolve(same);
+                return;
+            }
+            authenticate("Confirm it's you", enabled ? "To turn on App lock" : "To turn off App lock", (ok, message) -> {
+                if (!ok) {
+                    call.reject(message + " App lock was not changed.");
+                    return;
+                }
+                prefs.edit().putBoolean(KEY_LOCK, enabled).apply();
+                // The person just proved who they are: no new prompt until the app is away again.
+                sUnlocked = true;
+                sBackgroundAt = -1L;
+                JSObject result = new JSObject();
+                result.put("enabled", enabled);
+                call.resolve(result);
+            });
+        });
+    }
+
+    @PluginMethod
+    public void setLockDelay(final PluginCall call) {
+        Integer asked = call.getInt("seconds", DEFAULT_LOCK_DELAY);
+        final int seconds = nearestLockDelay(asked == null ? DEFAULT_LOCK_DELAY : asked);
+        getActivity().runOnUiThread(() -> {
+            final JSObject result = new JSObject();
+            result.put("delay", seconds);
+            if (!lockEnabled()) {
+                prefs.edit().putInt(KEY_LOCK_DELAY, seconds).apply();
+                call.resolve(result);
+                return;
+            }
+            authenticate("Confirm it's you", "To change when App lock asks", (ok, message) -> {
+                if (!ok) {
+                    call.reject(message + " Nothing was changed.");
+                    return;
+                }
+                prefs.edit().putInt(KEY_LOCK_DELAY, seconds).apply();
+                sUnlocked = true;
+                sBackgroundAt = -1L;
+                call.resolve(result);
+            });
+        });
+    }
+
+    @PluginMethod
+    public void setPrivacyScreen(final PluginCall call) {
+        final boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+        getActivity().runOnUiThread(() -> {
+            prefs.edit().putBoolean(KEY_PRIVACY, enabled).apply();
+            applyWindowSecurity();
+            JSObject result = new JSObject();
+            result.put("enabled", privacyEnabled());
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void clearCache(final PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            try {
+                // Files only (pages, scripts, images). The login cookies and site storage stay.
+                getBridge().getWebView().clearCache(true);
+                call.resolve();
+            } catch (Exception e) {
+                call.reject("Could not clear the cache", e);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void closeSettings(final PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            leaveSettingsPage();
+            call.resolve();
+        });
     }
 
     // ------------------------------------------------------------------ bridge script
@@ -761,6 +966,15 @@ public class BwpNativePlugin extends Plugin {
             @Override
             public void handleOnBackPressed() {
                 WebView webView = getBridge().getWebView();
+                if (isLocked()) {
+                    // Nothing behind the lock screen may be reached; Back simply leaves the app.
+                    activity.moveTaskToBack(true);
+                    return;
+                }
+                if (isSettingsPage(webView.getUrl())) {
+                    leaveSettingsPage();
+                    return;
+                }
                 if (canGoBackInSite(webView)) {
                     webView.goBack();
                     return;
@@ -829,6 +1043,11 @@ public class BwpNativePlugin extends Plugin {
 
     /** Opens https://bill.bwpexperts.com/... links (Android App Links) inside the app. */
     private void openDeepLink(Intent intent, boolean coldStart) {
+        if (intent != null && ACTION_APP_SETTINGS.equals(intent.getAction())) {
+            // "App settings" home-screen shortcut.
+            openSettingsPage();
+            return;
+        }
         if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction()) || intent.getData() == null) {
             return;
         }
@@ -967,7 +1186,7 @@ public class BwpNativePlugin extends Plugin {
             return;
         }
         String message = savedToDownloads ? "Saved to Downloads / " + downloadFolderName() + "." : "The file is ready.";
-        new AlertDialog.Builder(activity)
+        openDialog = new AlertDialog.Builder(activity)
             .setTitle(name)
             .setMessage(message)
             .setPositiveButton("Open", (dialog, which) -> openFile(file, mime))
@@ -1130,7 +1349,13 @@ public class BwpNativePlugin extends Plugin {
         getActivity().runOnUiThread(() -> {
             // Ignore late answers from a page that is no longer showing.
             if (!isLocalUrl(getBridge().getWebView().getUrl())) {
-                applyTheme(top, bottom);
+                if (isLocked()) {
+                    // The lock screen keeps its own colours; the page's come back when it opens.
+                    pageTop = top;
+                    pageBottom = bottom;
+                } else {
+                    applyTheme(top, bottom);
+                }
             }
             call.resolve();
         });
@@ -1152,14 +1377,9 @@ public class BwpNativePlugin extends Plugin {
      * To protect specific screens, list their path prefixes in src/app-config.json -> secureScreenPaths.
      */
     private void doSetScreenSecure(final NativeCall call) {
-        final boolean enabled = call.getBoolean("enabled", false);
+        pathSecure = call.getBoolean("enabled", false);
         getActivity().runOnUiThread(() -> {
-            Window window = getActivity().getWindow();
-            if (enabled) {
-                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            } else {
-                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
-            }
+            applyWindowSecurity();
             call.resolve();
         });
     }
@@ -1192,6 +1412,585 @@ public class BwpNativePlugin extends Plugin {
             result.put("detail", lastErrorDetail);
         }
         call.resolve(result);
+    }
+
+    // ------------------------------------------------------------------ app lock
+
+    private boolean lockEnabled() {
+        return prefs != null && prefs.getBoolean(KEY_LOCK, false);
+    }
+
+    private int lockDelaySeconds() {
+        return prefs == null ? DEFAULT_LOCK_DELAY : nearestLockDelay(prefs.getInt(KEY_LOCK_DELAY, DEFAULT_LOCK_DELAY));
+    }
+
+    private static int nearestLockDelay(int seconds) {
+        int best = LOCK_DELAYS[0];
+        for (int option : LOCK_DELAYS) {
+            if (Math.abs(option - seconds) < Math.abs(best - seconds)) {
+                best = option;
+            }
+        }
+        return best;
+    }
+
+    private boolean isLocked() {
+        return lockView != null && lockView.getVisibility() == View.VISIBLE;
+    }
+
+    private int lockAvailability() {
+        try {
+            return BiometricManager.from(getContext()).canAuthenticate(AUTHENTICATORS);
+        } catch (Throwable t) {
+            return BiometricManager.BIOMETRIC_ERROR_UNSUPPORTED;
+        }
+    }
+
+    private void installAppLock(AppCompatActivity activity) {
+        // The lock screen comes first: if anything below fails, the app stays locked
+        // ("Sign out instead" remains as the way out).
+        if (lockEnabled() && !sUnlocked) {
+            showLockScreen();
+        }
+        // Created while the screen is being created, as the biometric library expects.
+        biometricPrompt = new BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), new BiometricPrompt.AuthenticationCallback() {
+            @Override
+            public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                finishAuth(true, 0, null);
+            }
+
+            @Override
+            public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                finishAuth(false, errorCode, String.valueOf(errString));
+            }
+        });
+    }
+
+    /** The app came back to the screen: lock it again when it was away for longer than the chosen time. */
+    private void checkLockOnReturn() {
+        if (!lockEnabled()) {
+            return;
+        }
+        if (sUnlocked) {
+            long away = sBackgroundAt < 0 ? -1L : SystemClock.elapsedRealtime() - sBackgroundAt;
+            sBackgroundAt = -1L;
+            if (away >= 0 && away >= lockDelaySeconds() * 1000L) {
+                sUnlocked = false;
+                showLockScreen();
+            }
+        }
+        if (!sUnlocked) {
+            if (!isLocked()) {
+                showLockScreen();
+            }
+            main.postDelayed(this::promptUnlockIfLocked, 400L);
+        }
+    }
+
+    /** Fingerprint / face / screen-lock prompt. The answer always arrives on the main thread. */
+    private void authenticate(String title, String subtitle, AuthDone done) {
+        int availability = lockAvailability();
+        if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
+            done.done(false, unavailableMessage(availability));
+            return;
+        }
+        if (promptActive && SystemClock.elapsedRealtime() - promptStartedAt > 120000L) {
+            // A prompt that never answered (the system can drop one): do not block the app for ever.
+            promptActive = false;
+            authDone = null;
+        }
+        if (promptActive || biometricPrompt == null) {
+            done.done(false, "Finish the open prompt first.");
+            return;
+        }
+        BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setAllowedAuthenticators(AUTHENTICATORS)
+            .setConfirmationRequired(false);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            builder.setSubtitle(subtitle);
+        }
+        authDone = done;
+        promptActive = true;
+        promptStartedAt = SystemClock.elapsedRealtime();
+        try {
+            biometricPrompt.authenticate(builder.build());
+        } catch (Throwable t) {
+            promptActive = false;
+            authDone = null;
+            done.done(false, "Could not ask for your screen lock.");
+        }
+    }
+
+    private void finishAuth(boolean ok, int errorCode, String detail) {
+        promptActive = false;
+        AuthDone done = authDone;
+        authDone = null;
+        if (done == null) {
+            return;
+        }
+        if (ok) {
+            done.done(true, null);
+            return;
+        }
+        String message;
+        switch (errorCode) {
+            case BiometricPrompt.ERROR_USER_CANCELED:
+            case BiometricPrompt.ERROR_NEGATIVE_BUTTON:
+            case BiometricPrompt.ERROR_CANCELED:
+            case BiometricPrompt.ERROR_TIMEOUT:
+                message = "Not confirmed.";
+                break;
+            case BiometricPrompt.ERROR_LOCKOUT:
+            case BiometricPrompt.ERROR_LOCKOUT_PERMANENT:
+                message = "Too many attempts. Wait a moment, then use your PIN, pattern or password.";
+                break;
+            case BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL:
+            case BiometricPrompt.ERROR_NO_BIOMETRICS:
+                message = "This phone has no screen lock set up.";
+                break;
+            default:
+                message = detail == null || detail.trim().isEmpty() ? "Not confirmed." : detail.trim();
+        }
+        done.done(false, message);
+    }
+
+    private static String unavailableMessage(int availability) {
+        switch (availability) {
+            case BiometricManager.BIOMETRIC_SUCCESS:
+                return "";
+            case BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED:
+                return "Set up a screen lock (PIN, pattern or password) in your phone settings to use App lock.";
+            case BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED:
+                return "Your phone needs a security update before App lock can work.";
+            default:
+                return "App lock is not available on this phone.";
+        }
+    }
+
+    /** How the phone confirms the person, in words ("your fingerprint or screen lock"). */
+    private String lockMethodText() {
+        boolean biometric;
+        try {
+            biometric = BiometricManager.from(getContext()).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                == BiometricManager.BIOMETRIC_SUCCESS;
+        } catch (Throwable t) {
+            biometric = false;
+        }
+        if (!biometric) {
+            return "your screen lock";
+        }
+        PackageManager packages = getContext().getPackageManager();
+        boolean finger = packages.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+        boolean face = Build.VERSION.SDK_INT >= 29 && packages.hasSystemFeature(PackageManager.FEATURE_FACE);
+        if (finger && !face) {
+            return "your fingerprint or screen lock";
+        }
+        if (face && !finger) {
+            return "your face or screen lock";
+        }
+        return "your fingerprint, face or screen lock";
+    }
+
+    private void promptUnlockIfLocked() {
+        AppCompatActivity activity = getActivity();
+        if (promptActive && SystemClock.elapsedRealtime() - promptStartedAt > 120000L) {
+            promptActive = false;
+            authDone = null;
+        }
+        if (
+            sUnlocked ||
+            promptActive ||
+            !isLocked() ||
+            activity == null ||
+            activity.isFinishing() ||
+            !activity.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)
+        ) {
+            return;
+        }
+        setLockMessage("");
+        authenticate("Unlock " + appName, null, (ok, message) -> {
+            if (ok) {
+                unlock();
+            } else {
+                setLockMessage(message);
+            }
+        });
+    }
+
+    private void showLockScreen() {
+        AppCompatActivity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        if (!isLocked()) {
+            pageTop = topColor;
+            pageBottom = bottomColor;
+        }
+        if (lockView == null) {
+            ViewGroup content = activity.findViewById(android.R.id.content);
+            if (content == null) {
+                return;
+            }
+            lockView = buildLockView(activity);
+            content.addView(lockView, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        if (lockHint != null) {
+            lockHint.setText("Use " + lockMethodText() + " to open the app.");
+        }
+        setLockMessage("");
+        lockView.setVisibility(View.VISIBLE);
+        lockView.bringToFront();
+        // Screen readers must not read the page behind the lock screen either.
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        if (openDialog != null && openDialog.isShowing()) {
+            openDialog.dismiss();
+        }
+        applyTheme(shellColor, shellColor);
+    }
+
+    private void unlock() {
+        sUnlocked = true;
+        sBackgroundAt = -1L;
+        if (lockView != null) {
+            lockView.setVisibility(View.GONE);
+        }
+        WebView webView = getBridge().getWebView();
+        if (webView != null) {
+            webView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            if (isLocalUrl(webView.getUrl())) {
+                applyTheme(shellColor, shellColor);
+            } else {
+                applyTheme(pageTop, pageBottom);
+                webView.evaluateJavascript("window.__bwp && window.__bwp.reportTheme && window.__bwp.reportTheme();", null);
+            }
+        }
+    }
+
+    private void setLockMessage(String message) {
+        if (lockStatus == null) {
+            return;
+        }
+        boolean empty = message == null || message.trim().isEmpty();
+        lockStatus.setText(empty ? "" : message.trim());
+        lockStatus.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    /** Lock screen in the look of the launch screen: logo, app name, Unlock, and a way out. */
+    private FrameLayout buildLockView(AppCompatActivity activity) {
+        final float dp = activity.getResources().getDisplayMetrics().density;
+        FrameLayout root = new FrameLayout(activity);
+        root.setBackgroundColor(shellColor);
+        // Takes every touch, so nothing behind it can be reached.
+        root.setClickable(true);
+        root.setFocusable(true);
+
+        LinearLayout column = new LinearLayout(activity);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER_HORIZONTAL);
+        int pad = Math.round(28 * dp);
+        column.setPadding(pad, pad, pad, pad);
+
+        ImageView logo = new ImageView(activity);
+        Bitmap bitmap = readAssetBitmap("public/logo.png");
+        if (bitmap != null) {
+            logo.setImageBitmap(bitmap);
+        }
+        logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        column.addView(logo, new LinearLayout.LayoutParams(Math.round(112 * dp), Math.round(112 * dp)));
+
+        TextView name = new TextView(activity);
+        name.setText(appName);
+        name.setTextColor(brandColor);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        name.setTypeface(Typeface.DEFAULT_BOLD);
+        name.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nameParams = wrap();
+        nameParams.topMargin = Math.round(14 * dp);
+        column.addView(name, nameParams);
+
+        lockHint = new TextView(activity);
+        lockHint.setTextColor(INK_SOFT);
+        lockHint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        lockHint.setGravity(Gravity.CENTER);
+        lockHint.setLineSpacing(0f, 1.15f);
+        LinearLayout.LayoutParams hintParams = wrap();
+        hintParams.topMargin = Math.round(8 * dp);
+        column.addView(lockHint, hintParams);
+
+        Button unlockButton = new Button(activity);
+        unlockButton.setText("Unlock");
+        unlockButton.setAllCaps(false);
+        unlockButton.setTextColor(Color.WHITE);
+        unlockButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        unlockButton.setTypeface(Typeface.DEFAULT_BOLD);
+        unlockButton.setMinWidth(Math.round(180 * dp));
+        unlockButton.setMinHeight(Math.round(48 * dp));
+        unlockButton.setPadding(Math.round(28 * dp), 0, Math.round(28 * dp), 0);
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(brandColor);
+        shape.setCornerRadius(12 * dp);
+        unlockButton.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, null));
+        unlockButton.setStateListAnimator(null);
+        unlockButton.setOnClickListener(v -> promptUnlockIfLocked());
+        LinearLayout.LayoutParams unlockParams = wrap();
+        unlockParams.topMargin = Math.round(32 * dp);
+        column.addView(unlockButton, unlockParams);
+
+        lockStatus = new TextView(activity);
+        lockStatus.setTextColor(INK);
+        lockStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        lockStatus.setGravity(Gravity.CENTER);
+        lockStatus.setVisibility(View.GONE);
+        lockStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams statusParams = wrap();
+        statusParams.topMargin = Math.round(14 * dp);
+        column.addView(lockStatus, statusParams);
+
+        TextView signOut = new TextView(activity);
+        signOut.setText("Sign out instead");
+        signOut.setTextColor(INK_SOFT);
+        signOut.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        signOut.setPaintFlags(signOut.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        signOut.setGravity(Gravity.CENTER);
+        signOut.setMinHeight(Math.round(48 * dp));
+        signOut.setPadding(Math.round(16 * dp), 0, Math.round(16 * dp), 0);
+        signOut.setClickable(true);
+        signOut.setFocusable(true);
+        signOut.setOnClickListener(v -> confirmSignOut());
+        LinearLayout.LayoutParams signOutParams = wrap();
+        signOutParams.topMargin = Math.round(10 * dp);
+        column.addView(signOut, signOutParams);
+
+        root.addView(column, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.CENTER
+        ));
+        return root;
+    }
+
+    private static LinearLayout.LayoutParams wrap() {
+        return new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private Bitmap readAssetBitmap(String path) {
+        try (InputStream in = getContext().getAssets().open(path)) {
+            return BitmapFactory.decodeStream(in);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void confirmSignOut() {
+        AppCompatActivity activity = getActivity();
+        if (activity == null || activity.isFinishing()) {
+            return;
+        }
+        new AlertDialog.Builder(activity)
+            .setTitle("Sign out?")
+            .setMessage("You will need your username and password to sign in again.")
+            .setPositiveButton("Sign out", (dialog, which) -> signOutAndUnlock())
+            .setNegativeButton("Cancel", null)
+            .show();
+    }
+
+    /**
+     * The way out for someone who cannot unlock (for example after removing the phone's screen
+     * lock): the login session is deleted from this phone, then the sign-in page opens.
+     */
+    private void signOutAndUnlock() {
+        final boolean lockUsable = lockAvailability() == BiometricManager.BIOMETRIC_SUCCESS;
+        setLockMessage("Signing out...");
+        final CookieManager cookies = CookieManager.getInstance();
+        cookies.removeAllCookies(removed -> main.post(() -> {
+            try {
+                cookies.flush();
+                WebStorage.getInstance().deleteAllData();
+            } catch (Throwable ignored) {
+                // nothing else to delete
+            }
+            if (!lockUsable) {
+                prefs.edit().putBoolean(KEY_LOCK, false).apply();
+                toast("App lock is off: this phone has no screen lock.");
+            }
+            unlock();
+            getBridge().getWebView().loadUrl(homeUrl);
+        }));
+    }
+
+    // ------------------------------------------------------------------ privacy screen
+
+    private boolean privacyEnabled() {
+        // On by default where it has no side effects (Android 13+). Before that it also blocks screenshots.
+        return prefs != null && prefs.getBoolean(KEY_PRIVACY, Build.VERSION.SDK_INT >= 33);
+    }
+
+    /** Privacy screen and the per-screen screenshot protection (secureScreenPaths), applied together. */
+    private void applyWindowSecurity() {
+        AppCompatActivity activity = getActivity();
+        if (activity == null) {
+            return;
+        }
+        boolean privacy = privacyEnabled();
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity.setRecentsScreenshotEnabled(!privacy);
+        }
+        boolean secure = pathSecure || (privacy && Build.VERSION.SDK_INT < 33);
+        Window window = activity.getWindow();
+        if (secure) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        }
+    }
+
+    // ------------------------------------------------------------------ home-screen shortcuts
+
+    /** Long-press shortcuts on the app icon (src/app-config.json -> quickActions). */
+    private void installShortcuts(final AppCompatActivity activity) {
+        JSONObject config = getConfig().getConfigJSON();
+        final JSONArray actions = config == null ? null : config.optJSONArray("quickActions");
+        final Context context = activity.getApplicationContext();
+        final String activityClass = activity.getClass().getName();
+        worker.execute(() -> {
+            try {
+                int max = ShortcutManagerCompat.getMaxShortcutCountPerActivity(context);
+                max = max <= 0 ? 4 : Math.min(4, max);
+                List<ShortcutInfoCompat> shortcuts = new ArrayList<>();
+                for (int i = 0; actions != null && i < actions.length() && shortcuts.size() < max; i++) {
+                    JSONObject action = actions.optJSONObject(i);
+                    if (action == null) {
+                        continue;
+                    }
+                    String id = action.optString("id", "action-" + i);
+                    String title = action.optString("title", "").trim();
+                    String url = action.optString("url", "");
+                    if (title.isEmpty()) {
+                        continue;
+                    }
+                    Intent intent;
+                    if ("settings".equals(id)) {
+                        intent = new Intent(ACTION_APP_SETTINGS);
+                    } else if (isAllowedUrl(url)) {
+                        intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    } else {
+                        continue;
+                    }
+                    intent.setClassName(context.getPackageName(), activityClass);
+                    shortcuts.add(
+                        new ShortcutInfoCompat.Builder(context, id)
+                            .setShortLabel(title)
+                            .setLongLabel(title)
+                            .setIcon(IconCompat.createWithResource(context, shortcutIcon(action.optString("icon", ""))))
+                            .setIntent(intent)
+                            .build()
+                    );
+                }
+                ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts);
+            } catch (Throwable t) {
+                Log.i(TAG, "Home-screen shortcuts not set: " + t.getMessage());
+            }
+        });
+    }
+
+    private static int shortcutIcon(String name) {
+        switch (name == null ? "" : name) {
+            case "plus":
+                return R.drawable.bwp_shortcut_plus;
+            case "bell":
+                return R.drawable.bwp_shortcut_bell;
+            case "search":
+                return R.drawable.bwp_shortcut_search;
+            case "settings":
+                return R.drawable.bwp_shortcut_settings;
+            case "home":
+                return R.drawable.bwp_shortcut_home;
+            default:
+                return R.drawable.bwp_shortcut_link;
+        }
+    }
+
+    // ------------------------------------------------------------------ settings screen
+
+    private String settingsPageUrl() {
+        String local = getBridge().getLocalUrl();
+        return (local == null ? "https://localhost" : local) + "/" + SETTINGS_PAGE;
+    }
+
+    private boolean isSettingsPage(String url) {
+        return url != null && url.startsWith(settingsPageUrl());
+    }
+
+    private void openSettingsPage() {
+        final WebView webView = getBridge().getWebView();
+        if (webView == null || isSettingsPage(webView.getUrl())) {
+            return;
+        }
+        // Posted, so on a cold start it replaces the launch screen like a deep link does.
+        webView.post(() -> webView.loadUrl(settingsPageUrl()));
+    }
+
+    /** Back to the portal page that was open before the settings screen. */
+    private void leaveSettingsPage() {
+        WebView webView = getBridge().getWebView();
+        if (webView == null) {
+            return;
+        }
+        try {
+            WebBackForwardList history = webView.copyBackForwardList();
+            int current = history.getCurrentIndex();
+            if (current > 0 && isAllowedUrl(history.getItemAtIndex(current - 1).getUrl())) {
+                webView.goBack();
+                return;
+            }
+        } catch (Exception ignored) {
+            // load the page instead
+        }
+        webView.loadUrl(lastUrl != null ? lastUrl : homeUrl);
+    }
+
+    private JSObject appInfo() {
+        JSObject info = new JSObject();
+        info.put("appName", appName);
+        info.put("platform", "android");
+        info.put("homeUrl", homeUrl);
+        String version = "";
+        String build = "";
+        try {
+            PackageInfo pkg = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            version = pkg.versionName == null ? "" : pkg.versionName;
+            build = String.valueOf(PackageInfoCompat.getLongVersionCode(pkg));
+        } catch (Exception ignored) {
+            // shown without a version
+        }
+        info.put("version", version);
+        info.put("build", build);
+
+        int availability = lockAvailability();
+        JSObject lock = new JSObject();
+        lock.put("enabled", lockEnabled());
+        lock.put("delay", lockDelaySeconds());
+        lock.put("available", availability == BiometricManager.BIOMETRIC_SUCCESS);
+        lock.put("method", lockMethodText());
+        lock.put("unavailableReason", unavailableMessage(availability));
+        info.put("lock", lock);
+
+        JSObject privacy = new JSObject();
+        privacy.put("enabled", privacyEnabled());
+        privacy.put(
+            "text",
+            Build.VERSION.SDK_INT >= 33
+                ? "Hide the app's content in the recent apps screen."
+                : "Hide the app's content in the recent apps screen. On this phone it also blocks screenshots."
+        );
+        info.put("privacy", privacy);
+        info.put("latestVersionUrl", latestVersionUrl);
+        info.put("shareText", shareText);
+        return info;
     }
 
     private void toast(final String message) {

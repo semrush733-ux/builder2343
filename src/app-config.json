@@ -9,5 +9,16 @@
   "loadingText": "Loading your dashboard...",
   "pullToRefresh": true,
   "downloadExtensions": ["pdf", "csv", "xls", "xlsx", "doc", "docx", "zip"],
-  "secureScreenPaths": []
+  "secureScreenPaths": [],
+  "quickActions": [
+    { "id": "new-sale", "title": "New sale", "path": "/sales/new", "icon": "plus" },
+    { "id": "notifications", "title": "Notifications", "path": "/notifications", "icon": "bell" },
+    { "id": "search", "title": "Search", "path": "/search", "icon": "search" },
+    { "id": "settings", "title": "App settings", "icon": "settings" }
+  ],
+  "latestVersionUrl": {
+    "android": "https://github.com/semrush733-ux/builder2343/releases/tag/android-latest",
+    "ios": "https://github.com/semrush733-ux/builder2343/releases/tag/ios-latest"
+  },
+  "shareText": "Get the BWP Billing app for Android: https://github.com/semrush733-ux/builder2343/releases/download/android-latest/BWP-Billing.apk"
 }

@@ -1,6 +1,6 @@
 {
   "name": "bwp-billing-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "BWP Billing mobile app (Android + iOS) - Capacitor shell around https://bill.bwpexperts.com/",
   "private": true,
   "author": "BWP Experts",

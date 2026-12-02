@@ -112,6 +112,8 @@ const config = {
   pullToRefresh: request.pullToRefresh !== false,
   downloadExtensions: ['pdf', 'csv', 'xls', 'xlsx', 'doc', 'docx', 'zip'],
   secureScreenPaths: [],
+  // Long-press the app icon: the app's own settings (app lock, privacy screen).
+  quickActions: [{ id: 'settings', title: 'App settings', icon: 'settings' }],
 };
 writeFileSync(join(root, 'src', 'app-config.json'), JSON.stringify(config, null, 2) + '\n');
 

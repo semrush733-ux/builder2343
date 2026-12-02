@@ -144,9 +144,10 @@ jobs:
               echo ""
               echo "### Info.plist"
               echo '```'
-              for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion NSCameraUsageDescription NSPhotoLibraryUsageDescription UIFileSharingEnabled ITSAppUsesNonExemptEncryption; do
+              for k in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion MinimumOSVersion NSCameraUsageDescription NSPhotoLibraryUsageDescription NSFaceIDUsageDescription UIFileSharingEnabled ITSAppUsesNonExemptEncryption; do
                 echo "$k = $($PB -c "Print :$k" "$APP/Info.plist" 2>/dev/null || echo MISSING)"
               done
+              echo "home-screen quick actions = $($PB -c "Print :UIApplicationShortcutItems" "$APP/Info.plist" 2>/dev/null | grep -c "UIApplicationShortcutItemType" || true)"
               echo '```'
               echo "### App bundle"
               echo '```'
@@ -156,6 +157,8 @@ jobs:
               echo "--- Frameworks/"
               ls "$APP/Frameworks" 2>/dev/null || echo "(none - statically linked)"
               echo "--- BwpNativePlugin symbols in binary: $(strings "$APP/App" | grep -c BwpNativePlugin || true)"
+              echo "--- quick actions connected (SceneDelegate): $(strings "$APP/App" | grep -c BwpQuickAction || true)"
+              echo "--- settings screen: $(ls "$APP/public" 2>/dev/null | grep -cE '^settings\.(html|js|css)$' || true) of 3 files"
               echo "--- AppIcon files: $(ls "$APP" | grep -c AppIcon || true)"
               echo "--- code signature: $(codesign -dv "$APP" 2>&1 | head -1 || true)"
               echo '```'

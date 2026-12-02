@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background of the home-screen shortcut icons (brand colour, src/app-config.json -> brandColor). -->
+    <color name="bwp_shortcut_background">#014F4A</color>
+</resources>

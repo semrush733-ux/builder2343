@@ -46,6 +46,13 @@ tested on a real phone.
 | 32 | Pull-to-refresh | E | Refreshes at the top of a page only |
 | 33 | Status bar / safe areas | E, S | Content below the status bar and above the navigation bar; icons readable |
 | 34 | Release build | - | Signed APK / AAB installs; web view debugging is off |
+| 35 | App settings opens | E, B | From the side menu ("App settings"), the sign-in page link and the home-screen shortcut |
+| 36 | App lock on / off | E (PIN), B (screen) | Asks for fingerprint / Face ID / PIN before every change. Real fingerprint / Face ID: not tested |
+| 37 | Lock after leaving the app | E (Immediately) | Locks after the chosen time in the background; Back on the lock screen leaves the app |
+| 38 | Sign out instead | - | Lock screen: signs out, opens the sign-in page; the old session no longer opens |
+| 39 | Privacy screen | - | App switcher / recent apps show a blank or logo screen instead of the page |
+| 40 | Home-screen shortcuts | E (registered + settings shortcut) | Long-press the icon: New sale, Notifications, Search, App settings open the right page |
+| 41 | New notification vibration | B (iPhone haptic call) | Phone vibrates when the portal shows a new notification |
 
 Known limits to verify on the real site:
 

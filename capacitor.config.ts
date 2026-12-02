@@ -28,6 +28,22 @@ function loadAppConfig(): any {
 
 const app = loadAppConfig();
 
+/** Home-screen quick actions: "path" is relative to the site of homeUrl. */
+function quickActions(): Array<{ id: string; title: string; icon: string; url: string }> {
+  const list = Array.isArray(app.quickActions) ? app.quickActions : [];
+  return list
+    .map((action: any) => {
+      let url = '';
+      try {
+        url = action.path ? new URL(String(action.path), app.homeUrl).href : String(action.url || '');
+      } catch (e) {
+        url = '';
+      }
+      return { id: String(action.id || ''), title: String(action.title || ''), icon: String(action.icon || ''), url };
+    })
+    .filter((action: { id: string; title: string }) => action.id && action.title);
+}
+
 const config: CapacitorConfig = {
   appId: app.appId || 'com.bwpexperts.billing',
   appName: app.appName,
@@ -97,6 +113,11 @@ const config: CapacitorConfig = {
       downloadExtensions: app.downloadExtensions,
       secureScreenPaths: app.secureScreenPaths,
       exitMessage: 'Press back again to exit',
+      // App settings screen and home-screen shortcuts.
+      quickActions: quickActions(),
+      latestVersionUrlAndroid: (app.latestVersionUrl && app.latestVersionUrl.android) || '',
+      latestVersionUrlIos: (app.latestVersionUrl && app.latestVersionUrl.ios) || '',
+      shareText: app.shareText || '',
     },
   },
 };

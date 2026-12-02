@@ -13,6 +13,9 @@
  *   - keeping the focused input visible above the keyboard
  *   - offline banner
  *   - internal links that ask for a new window stay inside the app
+ *   - an "App settings" entry in the portal menu and on the sign-in page (opens the app's own
+ *     settings screen: app lock, privacy screen, cache, version)
+ *   - vibration (navigator.vibrate) on iPhone through the phone's haptics
  *
  * It does NOT touch billing logic, forms, requests, cookies or storage of the website.
  * It is written in conservative JavaScript so it also runs on old Android WebView versions.
@@ -644,6 +647,91 @@
     callNativeQuiet('setScreenSecure', { enabled: secure });
   }
 
+  /* ------------------------------------------------------------------ app settings entry */
+
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  // Phone with a padlock, in the same 24x24 line-icon format as the portal's own icons.
+  function settingsIcon() {
+    var svg = document.createElementNS(SVG_NS, 'svg');
+    var attrs = {
+      'class': 'icon', viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '1.75', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false'
+    };
+    var key;
+    for (key in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, key)) { svg.setAttribute(key, attrs[key]); } }
+    var shapes = [
+      ['rect', { x: '6', y: '2.5', width: '12', height: '19', rx: '2.5' }],
+      ['path', { d: 'M10.5 18.5h3' }],
+      ['rect', { x: '9.25', y: '10.25', width: '5.5', height: '4.25', rx: '1' }],
+      ['path', { d: 'M10.5 10.25V9a1.5 1.5 0 0 1 3 0v1.25' }]
+    ];
+    for (var i = 0; i < shapes.length; i++) {
+      var node = document.createElementNS(SVG_NS, shapes[i][0]);
+      for (key in shapes[i][1]) { if (Object.prototype.hasOwnProperty.call(shapes[i][1], key)) { node.setAttribute(key, shapes[i][1][key]); } }
+      svg.appendChild(node);
+    }
+    return svg;
+  }
+
+  function openSettings(event) {
+    if (event && typeof event.preventDefault === 'function') { event.preventDefault(); }
+    callNative('openSettings', {}).then(null, function () {
+      notice('App settings need the latest version of the app.', 3200);
+    });
+  }
+
+  // Portal pages: last entry of the side menu. Sign-in pages: a small link under the form.
+  function addSettingsEntry() {
+    if (!document.body || document.querySelector('[data-bwp-app-settings]')) { return; }
+    var nav = document.querySelector('#sidebar nav.nav') || document.querySelector('.sidebar nav');
+    if (nav) {
+      var section = document.createElement('p');
+      section.className = 'nav-section';
+      section.textContent = 'App';
+      var link = document.createElement('a');
+      link.className = 'nav-item';
+      link.href = '#app-settings';
+      link.setAttribute('data-bwp-app-settings', '');
+      link.appendChild(settingsIcon());
+      var label = document.createElement('span');
+      label.className = 'nav-label';
+      label.textContent = 'App settings';
+      link.appendChild(label);
+      link.addEventListener('click', openSettings);
+      nav.appendChild(section);
+      nav.appendChild(link);
+      return;
+    }
+    var auth = document.querySelector('main.auth');
+    if (auth) {
+      var row = document.createElement('p');
+      row.className = 'auth-foot';
+      var a = document.createElement('a');
+      a.href = '#app-settings';
+      a.setAttribute('data-bwp-app-settings', '');
+      a.textContent = 'App settings';
+      a.addEventListener('click', openSettings);
+      row.appendChild(settingsIcon());
+      row.appendChild(a);
+      auth.appendChild(row);
+    }
+  }
+
+  /* ------------------------------------------------------------------ vibration on iPhone */
+
+  // The website vibrates the phone when a new notification arrives. iOS web views have no
+  // navigator.vibrate, so the same call becomes a native haptic tap there.
+  if (isIOS && typeof navigator.vibrate !== 'function') {
+    try {
+      navigator.vibrate = function (pattern) {
+        if (pattern === 0 || (pattern && pattern.length === 0)) { return true; }
+        callNativeQuiet('haptic', { style: 'notification' });
+        return true;
+      };
+    } catch (e) { /* vibration is optional */ }
+  }
+
   /* ------------------------------------------------------------------ wiring */
 
   document.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
@@ -681,6 +769,7 @@
       callNativeQuiet('pageReady', { host: window.location.hostname });
       reportTheme();
       applyScreenSecurity();
+      addSettingsEntry();
       if (isIOS) {
         // Show the bar with "Done" above the keyboard - numeric keypads have no return key.
         var keyboard = nativePlugin('Keyboard');
@@ -699,15 +788,17 @@
     lastTheme = '';
     setTimeout(reportTheme, 50);
     applyScreenSecurity();
+    if (nativeAvailable()) { addSettingsEntry(); }
   });
 
   // Used by the old-WebView fallback channel to deliver answers.
   window.__bwpNativeReply = onNativeReply;
 
   window.__bwp = {
-    version: '1.0.0',
+    version: '1.1.0',
     call: callNative,
     download: download,
+    openSettings: function () { openSettings(null); },
     reportTheme: function () { lastTheme = ''; reportTheme(); }
   };
 })();

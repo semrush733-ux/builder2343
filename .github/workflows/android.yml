@@ -94,6 +94,27 @@ jobs:
           if [ -d android ]; then zip -qry out/android-studio-project.zip android -x "android/.gradle/*" "android/build/*" "android/app/build/*" "android/local.properties"; fi
           ls -la out
 
+      # BWP-Billing.apk = the release build, ready to install (no web debugging, unlike app-debug.apk).
+      #   With the signing secrets : the signed app-release.apk (updates install over the old app).
+      #   Without them             : signed here with a one-time key; it installs, but each new
+      #                              build needs the old app removed first (different key).
+      - name: Make the installable APK (BWP-Billing.apk)
+        if: always()
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -f out/app-release.apk ]; then
+            cp out/app-release.apk out/BWP-Billing.apk
+          elif [ -f out/app-release-unsigned.apk ]; then
+            PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -noprompt -keystore "$RUNNER_TEMP/one-time.jks" -storepass "$PASS" -keypass "$PASS" \
+              -alias bwp -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=BWP Billing, O=BWP Experts"
+            "$BT/zipalign" -p -f 4 out/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/one-time.jks" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
+              --ks-key-alias bwp --out out/BWP-Billing.apk "$RUNNER_TEMP/aligned.apk"
+            rm -f "$RUNNER_TEMP/one-time.jks" "$RUNNER_TEMP/aligned.apk" out/*.idsig
+          fi
+          if [ -f out/BWP-Billing.apk ]; then "$BT/apksigner" verify out/BWP-Billing.apk && echo "BWP-Billing.apk is signed and installable"; fi
+
       - name: Verify the APK and write the build report
         if: always()
         run: |
@@ -120,7 +141,11 @@ jobs:
               echo "--- web assets"
               unzip -l "$APK" | grep -E "assets/(public/|capacitor)" | awk '{print $4}' || true
               echo "--- classes of the BWP plugin in dex: $(unzip -p "$APK" 'classes*.dex' | strings | grep -c 'com/bwpexperts/billing/nativeplugin' || true)"
+              echo "--- biometric library in dex: $(unzip -p "$APK" 'classes*.dex' | strings | grep -c 'androidx/biometric/BiometricPrompt' || true)"
               echo "--- launcher icons: $(unzip -l "$APK" | grep -c 'ic_launcher' || true)"
+              echo "--- shortcut icons: $(unzip -l "$APK" | grep -c 'bwp_shortcut' || true)"
+              echo "--- settings screen: $(unzip -l "$APK" | grep -cE 'assets/public/settings\.(html|js|css)' || true) of 3 files"
+              echo "--- version: $("$BT/aapt2" dump badging "$APK" | grep -oE "versionCode='[0-9]+' versionName='[^']*'" || true)"
               echo '```'
               echo "### Manifest checks"
               echo '```'

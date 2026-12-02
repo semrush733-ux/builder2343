@@ -4,6 +4,10 @@
     <!-- Needed so the page (navigator.onLine) and the app know whether the phone is online. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- Lets the portal vibrate the phone when a new notification arrives (navigator.vibrate).
+         A normal permission: granted at install, nothing is asked. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- CAMERA permission is intentionally NOT declared: photos for uploads are taken with the
          phone's own camera app, which needs no permission in this app. -->
     <queries>

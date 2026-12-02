@@ -34,4 +34,6 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     implementation "androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"
+    // App lock: fingerprint / face with the phone's PIN, pattern or password as the alternative.
+    implementation "androidx.biometric:biometric:1.1.0"
 }
