@@ -5,6 +5,9 @@ on:
     branches: [ cctv-tv-app ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -29,3 +32,10 @@ jobs:
         with:
           name: HomeCCTV-TV-apk
           path: HomeCCTV-TV.apk
+
+      - name: Publish release (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete cctv-tv-latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
+          gh release create cctv-tv-latest HomeCCTV-TV.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Home CCTV TV app" --notes "Android TV APK for the Hikvision NVR live camera grid." --latest=false
