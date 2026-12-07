@@ -10,22 +10,53 @@
         android:orientation="vertical"
         android:paddingStart="48dp"
         android:paddingEnd="48dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="24dp">
+        android:paddingTop="20dp"
+        android:paddingBottom="32dp">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="NVR Settings"
+            android:text="Settings"
             android:textColor="@color/text"
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <TextView style="@style/Label" android:text="NVR IP address" />
-        <EditText android:id="@+id/ip" style="@style/Field" android:inputType="text" />
+        <Button
+            android:id="@+id/profileBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" />
 
-        <TextView style="@style/Label" android:text="RTSP port (default 554)" />
-        <EditText android:id="@+id/port" style="@style/Field" android:inputType="number" />
+        <TextView style="@style/Label" android:text="NVR ka naam (jaise Ghar, Dukaan)" />
+        <EditText android:id="@+id/label" style="@style/Field" android:inputType="text" />
+
+        <TextView style="@style/Label" android:text="NVR IP ya domain (ghar se bahar ke liye DDNS / public IP)" />
+        <EditText android:id="@+id/ip" style="@style/Field" android:inputType="textUri" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView style="@style/Label" android:text="RTSP port (554)" />
+                <EditText android:id="@+id/rtspPort" style="@style/Field" android:inputType="number" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView style="@style/Label" android:text="HTTP port (80)" />
+                <EditText android:id="@+id/httpPort" style="@style/Field" android:inputType="number" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView style="@style/Label" android:text="Username" />
         <EditText android:id="@+id/user" style="@style/Field" android:inputType="text" />
@@ -33,7 +64,14 @@
         <TextView style="@style/Label" android:text="Password" />
         <EditText android:id="@+id/pass" style="@style/Field" android:inputType="textPassword" />
 
-        <TextView style="@style/Label" android:text="Camera names (har line = ek channel, D1 se shuru)" />
+        <Button
+            android:id="@+id/syncBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="⟳  NVR se cameras aur naam lao" />
+
+        <TextView style="@style/Label" android:text="Camera names (har line = ek camera, D1 se shuru)" />
         <EditText
             android:id="@+id/names"
             style="@style/Field"
@@ -41,11 +79,40 @@
             android:inputType="textMultiLine"
             android:minLines="4" />
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="App"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView style="@style/Label" android:text="PIN lock (4+ number, khali = koi lock nahi)" />
+        <EditText android:id="@+id/pin" style="@style/Field" android:inputType="numberPassword" />
+
+        <TextView style="@style/Label" android:text="Auto rotate: har kitne second baad agla camera" />
+        <EditText android:id="@+id/tourSec" style="@style/Field" android:inputType="number" />
+
+        <CheckBox
+            android:id="@+id/motionFocus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Motion / alert par camera khud bari screen par aaye (30 sec)"
+            android:textColor="@color/text" />
+
+        <CheckBox
+            android:id="@+id/offlineAlert"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Camera offline ho to TV par warning"
+            android:textColor="@color/text" />
+
         <CheckBox
             android:id="@+id/autoStart"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
             android:text="TV on hone par app khud khule"
             android:textColor="@color/text" />
 
@@ -53,7 +120,7 @@
             android:id="@+id/save"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="18dp"
             android:text="Save" />
     </LinearLayout>
 </ScrollView>

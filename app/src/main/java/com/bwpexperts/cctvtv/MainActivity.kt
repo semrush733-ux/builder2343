@@ -9,48 +9,79 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.DragEvent
 import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.util.VLCVideoLayout
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 class MainActivity : Activity() {
 
+    companion object {
+        /** PIN entered for this session (cleared when the app goes to the background). */
+        var unlocked = false
+    }
+
     private var libVlc: LibVLC? = null
     private val gridPlayers = ArrayList<MediaPlayer>()
 
-    /** One entry per camera tile currently on screen. */
     private class Tile(val cam: Int, val view: View, val video: VLCVideoLayout, val sub: Boolean)
     private val camTiles = ArrayList<Tile>()
     private var settingsTile: View? = null
 
-    private lateinit var cfg: Config
+    private lateinit var profile: NvrProfile
+    private lateinit var app: AppSettings
     private lateinit var st: ViewState
+    private var isapi: Isapi? = null
+    private var monitor: AlertMonitor? = null
+    private var statusThread: Thread? = null
+    @Volatile private var statusRunning = false
+    private val offline = HashSet<Int>()
+    private val lastAlertAt = HashMap<String, Long>()
+
     private lateinit var gridView: GridLayout
     private lateinit var fullView: FrameLayout
     private lateinit var fullVideo: VLCVideoLayout
     private lateinit var fullTitle: TextView
+    private lateinit var fullHint: TextView
     private lateinit var clock: TextView
     private lateinit var nvrLabel: TextView
     private lateinit var modeLabel: TextView
+    private lateinit var banner: TextView
 
     private var fullPlayer: MediaPlayer? = null
-    private var current = -1          // camera shown full screen, -1 = grid
+    private var current = -1          // camera full screen, -1 = grid
     private var lastFocusCam = -1
-    private var moveCam = -1          // camera picked up with the remote (move mode)
-    private var dragCam = -1          // camera being dragged by touch / mouse
+    private var moveCam = -1          // camera picked up with the remote
+    private var dragCam = -1          // camera dragged by touch / mouse
+    private var alertCam = -1         // camera shown big because of a motion alert
+    private var tourOn = false
+    private var zoomMode = false
+    private var zoom = 1f
+    private var audioOn = true
+    private var ownNav = false
+    private var started = false
     private val handler = Handler(Looper.getMainLooper())
+    private val dlgTheme = android.R.style.Theme_DeviceDefault_Dialog_Alert
+    private lateinit var scaleDetector: ScaleGestureDetector
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,42 +91,231 @@ class MainActivity : Activity() {
         fullView = findViewById(R.id.full)
         fullVideo = findViewById(R.id.fullVideo)
         fullTitle = findViewById(R.id.fullTitle)
+        fullHint = findViewById(R.id.fullHint)
         clock = findViewById(R.id.clock)
         nvrLabel = findViewById(R.id.nvr)
         modeLabel = findViewById(R.id.modeLabel)
-        fullView.setOnClickListener { backToGrid() }
+        banner = findViewById(R.id.banner)
+
+        fullView.setOnClickListener {
+            when {
+                zoomMode -> cycleZoom()
+                zoom > 1f -> resetZoom()
+                else -> backToGrid()
+            }
+        }
+        fullView.setOnLongClickListener { showFullMenu(); true }
+        scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                setZoom(zoom * d.scaleFactor)
+                return true
+            }
+        })
+        fullView.setOnTouchListener { _, ev ->
+            scaleDetector.onTouchEvent(ev)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { lastTouchX = ev.x; lastTouchY = ev.y }
+                MotionEvent.ACTION_MOVE -> if (zoom > 1f && ev.pointerCount == 1 && !scaleDetector.isInProgress) {
+                    pan(ev.x - lastTouchX, ev.y - lastTouchY)
+                    lastTouchX = ev.x
+                    lastTouchY = ev.y
+                }
+            }
+            scaleDetector.isInProgress || ev.pointerCount > 1
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        cfg = Config.load(this)
-        if (!cfg.isSet) {
-            startActivity(Intent(this, SettingsActivity::class.java))
+        ownNav = false
+        profile = Store.active(this)
+        app = Store.app(this)
+        if (!profile.isSet) {
+            openOwn(Intent(this, SettingsActivity::class.java))
             return
         }
-        st = ViewState.load(this, cfg.names.size)
-        nvrLabel.text = "NVR ${cfg.ip}"
+        if (app.pin.isNotEmpty() && !unlocked) {
+            askPin { unlocked = true; startAll() }
+            return
+        }
+        startAll()
+    }
+
+    private fun startAll() {
+        if (started) return
+        started = true
+        st = ViewState.load(this, profile.id, profile.names.size)
+        nvrLabel.text = "${profile.label.ifBlank { "NVR" }} · ${profile.ip}"
+        isapi = Isapi(profile)
         libVlc = LibVLC(this, arrayListOf("--rtsp-tcp", "--network-caching=400"))
         moveCam = -1
+        alertCam = -1
+        offline.clear()
         if (current in st.visible()) showFull(current) else {
             current = -1
             rebuild()
         }
         tickClock()
+        startMonitors()
     }
 
     override fun onStop() {
         super.onStop()
+        if (!ownNav) unlocked = false
+        if (!started) return
+        started = false
+        tourOn = false
         handler.removeCallbacksAndMessages(null)
+        stopMonitors()
         stopGrid()
         stopFull()
         libVlc?.release()
         libVlc = null
     }
 
-    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun openOwn(i: Intent) {
+        ownNav = true
+        startActivity(i)
+    }
 
-    // ---------------------------------------------------------------- layout
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+    private fun camLabel(i: Int) = if (i in profile.names.indices) "D${i + 1} ${profile.names[i]}" else "D${i + 1}"
+
+    // ================================================================ PIN
+
+    private fun askPin(onOk: () -> Unit) {
+        val et = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            hint = "PIN"
+        }
+        val d = AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Home CCTV · PIN daalein")
+            .setView(et)
+            .setCancelable(false)
+            .setPositiveButton("OK", null)
+            .setNegativeButton("Band karein") { _, _ -> finish() }
+            .create()
+        d.setOnShowListener {
+            d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (et.text.toString() == app.pin) {
+                    d.dismiss()
+                    onOk()
+                } else {
+                    et.setText("")
+                    et.error = "Ghalat PIN"
+                }
+            }
+        }
+        d.show()
+    }
+
+    // ================================================================ NVR alerts + status
+
+    private fun startMonitors() {
+        val api = isapi ?: return
+        monitor = AlertMonitor(api) { ids, type -> handler.post { onAlert(ids, type) } }.also { it.start() }
+        statusRunning = true
+        statusThread = Thread {
+            while (statusRunning) {
+                try {
+                    val s = api.status()
+                    handler.post { onStatus(s) }
+                } catch (_: Exception) {
+                }
+                try { Thread.sleep(45000) } catch (_: InterruptedException) {}
+            }
+        }.apply { isDaemon = true; start() }
+    }
+
+    private fun stopMonitors() {
+        monitor?.stop()
+        monitor = null
+        statusRunning = false
+        statusThread?.interrupt()
+        statusThread = null
+    }
+
+    private fun camForChannels(ids: List<Int>): Int {
+        for (id in ids) {
+            if (id <= 0) continue
+            val i = profile.channels.indexOf(id)
+            if (i in profile.names.indices) return i
+            if (id > 32) {
+                val j = profile.channels.indexOf(id - 32)
+                if (j in profile.names.indices) return j
+            }
+        }
+        return -1
+    }
+
+    private fun eventLabel(type: String): String? = when (type.lowercase()) {
+        "vmd" -> "Motion"
+        "linedetection" -> "Line crossing"
+        "fielddetection" -> "Intrusion"
+        "regionentrance" -> "Area mein dakhil"
+        "regionexiting" -> "Area se bahar"
+        "shelteralarm" -> "Camera dhaka gaya"
+        "facedetection" -> "Chehra"
+        "pir", "pirmotion" -> "PIR"
+        "videoloss" -> "Video loss"
+        else -> null
+    }
+
+    private fun onAlert(ids: List<Int>, type: String) {
+        if (!started) return
+        val cam = camForChannels(ids)
+        if (cam < 0) return
+        val label = eventLabel(type) ?: return
+        val now = System.currentTimeMillis()
+        val key = "$cam/$type"
+        if (now - (lastAlertAt[key] ?: 0L) < 15000) return
+        lastAlertAt[key] = now
+        EventLog.add(this, profile.id, cam, label)
+        showBanner("⚠  $label  ·  ${camLabel(cam)}", 0xE6F59E0B.toInt(), 6000)
+        if (label == "Video loss") return
+        if (!app.motionFocus || cam !in st.visible() || moveCam >= 0 || tourOn || current >= 0) return
+        handler.removeCallbacks(alertEnd)
+        handler.postDelayed(alertEnd, 30000)
+        if (alertCam != cam) {
+            alertCam = cam
+            lastFocusCam = cam
+            rebuild()
+        }
+    }
+
+    private val alertEnd = Runnable {
+        if (alertCam >= 0) {
+            alertCam = -1
+            if (current < 0 && started) rebuild()
+        }
+    }
+
+    private fun onStatus(s: Map<Int, Boolean>) {
+        if (!started) return
+        val newOff = HashSet<Int>()
+        profile.names.indices.forEach { i -> if (s[profile.ch(i)] == false) newOff.add(i) }
+        val gone = newOff - offline
+        offline.clear()
+        offline.addAll(newOff)
+        updateTileBadges()
+        if (app.offlineAlert && gone.isNotEmpty()) {
+            showBanner("⚠  Camera offline: " + gone.joinToString { camLabel(it) }, 0xE6DC2626.toInt(), 10000)
+            gone.forEach { EventLog.add(this, profile.id, it, "Offline") }
+        }
+    }
+
+    private val hideBanner = Runnable { banner.visibility = View.GONE }
+
+    private fun showBanner(text: String, color: Int, ms: Long) {
+        banner.text = text
+        banner.setBackgroundColor(color)
+        banner.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBanner)
+        handler.postDelayed(hideBanner, ms)
+    }
+
+    // ================================================================ grid layout
 
     private fun rebuild() {
         stopGrid()
@@ -105,23 +325,20 @@ class MainActivity : Activity() {
     }
 
     private fun updateModeLabel() {
-        val hiddenCount = st.hidden.size
         val parts = ArrayList<String>()
         parts.add(if (st.focus) "Bari screen layout" else "Grid layout")
-        if (hiddenCount > 0) parts.add("$hiddenCount hidden")
-        if (moveCam >= 0) parts.add("MOVE: ${cfg.names[moveCam]} → jagah chun kar OK")
+        if (st.hidden.isNotEmpty()) parts.add("${st.hidden.size} hidden")
+        if (offline.isNotEmpty()) parts.add("${offline.size} offline")
+        if (moveCam >= 0) parts.add("MOVE: ${profile.names[moveCam]} → jagah chun kar OK")
         modeLabel.text = parts.joinToString("  ·  ")
         modeLabel.setTextColor(if (moveCam >= 0) 0xFFF59E0B.toInt() else 0xFF9AA6B5.toInt())
     }
 
     private fun lp(row: Int, rowSpan: Int, col: Int, colSpan: Int): GridLayout.LayoutParams {
-        val p = GridLayout.LayoutParams(
-            GridLayout.spec(row, rowSpan, 1f),
-            GridLayout.spec(col, colSpan, 1f)
-        )
+        val p = GridLayout.LayoutParams(GridLayout.spec(row, rowSpan, 1f), GridLayout.spec(col, colSpan, 1f))
         p.width = 0
         p.height = 0
-        val m = dp(4)
+        val m = dp(3)
         p.setMargins(m, m, m, m)
         return p
     }
@@ -130,12 +347,13 @@ class MainActivity : Activity() {
         gridView.removeAllViews()
         camTiles.clear()
         settingsTile = null
-        val list = st.displayList()
+        val list = st.displayList(alertCam)
+        val focusLayout = list.size >= 2 && (st.focus || alertCam in st.visible())
 
-        if (st.focus && list.size >= 2) {
+        if (focusLayout) {
             // one big camera + small ones in the right column and bottom row
             val others = list.drop(1)
-            val slotsNeeded = others.size + 1 // + settings tile
+            val slotsNeeded = others.size + 1 // + menu tile
             var k = 3
             while (2 * k - 1 < slotsNeeded) k++
             gridView.columnCount = k
@@ -160,7 +378,7 @@ class MainActivity : Activity() {
             val cols = when {
                 total <= 2 -> total
                 total <= 4 -> 2
-                total <= 9 -> if (total <= 6) 3 else 4
+                total <= 6 -> 3
                 total <= 12 -> 4
                 else -> 5
             }.coerceAtLeast(1)
@@ -175,18 +393,16 @@ class MainActivity : Activity() {
             }
         }
 
-        // restore focus
-        val target = camTiles.firstOrNull { it.cam == (if (moveCam >= 0) moveCam else lastFocusCam) }
-        (target?.view ?: camTiles.firstOrNull()?.view ?: settingsTile)?.requestFocus()
+        val want = if (moveCam >= 0) moveCam else lastFocusCam
+        (camTiles.firstOrNull { it.cam == want }?.view ?: camTiles.firstOrNull()?.view ?: settingsTile)?.requestFocus()
     }
 
     private fun addCamTile(cam: Int, params: GridLayout.LayoutParams, big: Boolean) {
         val tile = layoutInflater.inflate(R.layout.tile_camera, gridView, false)
         tile.layoutParams = params
         tile.findViewById<TextView>(R.id.ch).text = "D${cam + 1}"
-        tile.findViewById<TextView>(R.id.name).text = cfg.names[cam]
+        tile.findViewById<TextView>(R.id.name).text = profile.names[cam]
         tile.findViewById<View>(R.id.mainBadge).visibility = if (big) View.VISIBLE else View.GONE
-        tile.findViewById<View>(R.id.moveMark).visibility = if (cam == moveCam) View.VISIBLE else View.GONE
 
         tile.setOnClickListener { onTileClick(cam) }
         tile.setOnLongClickListener { v ->
@@ -202,27 +418,42 @@ class MainActivity : Activity() {
         tile.setOnDragListener { v, e -> onTileDrag(v, e, cam) }
 
         gridView.addView(tile)
-        // big tile uses the HD main stream, small tiles the light sub stream
+        // the big tile gets the HD main stream, small tiles the light sub stream
         camTiles.add(Tile(cam, tile, tile.findViewById(R.id.video), sub = !big))
+        applyBadges(camTiles.last())
+    }
+
+    private fun applyBadges(t: Tile) {
+        t.view.findViewById<View>(R.id.moveMark).visibility = if (t.cam == moveCam) View.VISIBLE else View.GONE
+        t.view.findViewById<View>(R.id.alertMark).visibility = if (t.cam == alertCam) View.VISIBLE else View.GONE
+        val off = t.view.findViewById<TextView>(R.id.statusLabel)
+        if (t.cam in offline) {
+            off.text = "OFFLINE"
+            off.visibility = View.VISIBLE
+        } else if (off.text == "OFFLINE") {
+            off.visibility = View.GONE
+        }
+    }
+
+    private fun updateTileBadges() {
+        camTiles.forEach { applyBadges(it) }
+        updateModeLabel()
     }
 
     private fun addSettingsTile(params: GridLayout.LayoutParams) {
         val tile = layoutInflater.inflate(R.layout.tile_settings, gridView, false)
         tile.layoutParams = params
-        tile.setOnClickListener {
-            if (moveCam >= 0) cancelMove() else showMainMenu()
-        }
+        tile.setOnClickListener { if (moveCam >= 0) cancelMove() else showMainMenu() }
         gridView.addView(tile)
         settingsTile = tile
     }
 
-    // ---------------------------------------------------------------- actions
+    // ================================================================ tile actions
 
     private fun onTileClick(cam: Int) {
         if (moveCam >= 0) {
-            // drop the picked-up camera here
             st.swap(moveCam, cam)
-            st.save(this)
+            st.save(this, profile.id)
             lastFocusCam = moveCam
             moveCam = -1
             rebuild()
@@ -234,34 +465,50 @@ class MainActivity : Activity() {
     private fun startMove(cam: Int) {
         moveCam = cam
         lastFocusCam = cam
-        camTiles.forEach {
-            it.view.findViewById<View>(R.id.moveMark).visibility =
-                if (it.cam == cam) View.VISIBLE else View.GONE
-        }
-        updateModeLabel()
-        Toast.makeText(this, "Arrow se nayi jagah par jayein aur OK dabayen. BACK = cancel", Toast.LENGTH_LONG).show()
+        updateTileBadges()
+        toast("Arrow se nayi jagah par jayein aur OK dabayen. BACK = cancel")
     }
 
     private fun cancelMove() {
         moveCam = -1
-        camTiles.forEach { it.view.findViewById<View>(R.id.moveMark).visibility = View.GONE }
-        updateModeLabel()
+        updateTileBadges()
     }
 
     private fun makeMain(cam: Int) {
         st.main = cam
         st.focus = true
-        st.save(this)
+        st.save(this, profile.id)
         lastFocusCam = cam
-        rebuild()
+        if (current < 0) rebuild()
     }
 
     private fun hideCam(cam: Int) {
         st.hide(cam)
-        st.save(this)
+        st.save(this, profile.id)
         if (lastFocusCam == cam) lastFocusCam = -1
         rebuild()
-        Toast.makeText(this, "${cfg.names[cam]} hide ho gaya. Wapas lane ke liye Settings tile.", Toast.LENGTH_LONG).show()
+        toast("${profile.names[cam]} hide ho gaya. Wapas lane ke liye Menu tile.")
+    }
+
+    private fun dialogItems(title: String, items: List<Pair<String, () -> Unit>>) {
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle(title)
+            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun askText(title: String, initial: String, onOk: (String) -> Unit) {
+        val et = EditText(this).apply { setText(initial); setSelection(initial.length); setSingleLine() }
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle(title)
+            .setView(et)
+            .setPositiveButton("OK") { _, _ ->
+                val v = et.text.toString().trim()
+                if (v.isNotEmpty()) onOk(v)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showCamMenu(cam: Int) {
@@ -270,49 +517,160 @@ class MainActivity : Activity() {
         items.add("Full screen dekhein" to { showFull(cam) })
         if (!isBig) items.add("Bari screen par lagayen" to { makeMain(cam) })
         items.add("Jagah badlein (move)" to { startMove(cam) })
+        items.add("Snapshot (tasveer)" to { snapshot(cam) })
+        items.add("Recording dekhein" to { openPlayback(cam, -1L) })
+        items.add("Naam badlein" to { rename(cam) })
         items.add("Hide karein" to { hideCam(cam) })
-        if (st.focus) items.add("Sab barabar (grid layout)" to { st.focus = false; st.save(this); rebuild() })
-        AlertDialog.Builder(this)
-            .setTitle("D${cam + 1} · ${cfg.names[cam]}")
-            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
-            .setNegativeButton("Cancel", null)
-            .show()
+        if (st.focus) items.add("Sab barabar (grid layout)" to { st.focus = false; st.save(this, profile.id); rebuild() })
+        dialogItems(camLabel(cam), items)
     }
 
     private fun showMainMenu() {
         val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("Auto rotate shuru karein (har ${app.tourSec} sec)" to { startTour() })
         items.add((if (st.focus) "Layout: sab barabar (grid)" else "Layout: ek bari screen") to {
             st.focus = !st.focus
-            st.save(this)
+            st.save(this, profile.id)
             rebuild()
         })
+        items.add("Layout presets (save / lagayen)" to { showPresets() })
+        items.add("Alerts / events list" to { showEvents() })
+        items.add("Recording (playback)" to { openPlayback(-1, -1L) })
         if (st.hidden.isNotEmpty()) items.add("Hidden cameras wapas lao (${st.hidden.size})" to { showUnhideDialog() })
-        items.add("NVR settings" to { startActivity(Intent(this, SettingsActivity::class.java)) })
-        AlertDialog.Builder(this)
-            .setTitle("Home CCTV")
-            .setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }
-            .setNegativeButton("Cancel", null)
-            .show()
+        val profiles = Store.profiles(this)
+        if (profiles.size > 1) items.add("NVR badlein (${profile.label})" to { switchNvr(profiles) })
+        items.add("Settings" to { openOwn(Intent(this, SettingsActivity::class.java)) })
+        dialogItems("Home CCTV", items)
+    }
+
+    private fun switchNvr(profiles: List<NvrProfile>) {
+        val labels = profiles.map { "${it.label} · ${it.ip}" }
+        dialogItems("Kaunsa NVR?", labels.mapIndexed { i, l ->
+            l to {
+                Store.setActive(this, i)
+                // restart the screen with the other NVR (PIN stays unlocked)
+                ownNav = true
+                recreate()
+            }
+        })
     }
 
     private fun showUnhideDialog() {
-        val all = cfg.names.indices.toList()
-        val labels = all.map { "D${it + 1} · ${cfg.names[it]}" }.toTypedArray()
+        val all = profile.names.indices.toList()
+        val labels = all.map { camLabel(it) }.toTypedArray()
         val checked = all.map { it !in st.hidden }.toBooleanArray()
-        AlertDialog.Builder(this)
+        AlertDialog.Builder(this, dlgTheme)
             .setTitle("Kaunse cameras dikhane hain?")
             .setMultiChoiceItems(labels, checked) { _, w, isChecked -> checked[w] = isChecked }
             .setPositiveButton("Save") { _, _ ->
                 st.hidden.clear()
                 all.forEach { if (!checked[it]) st.hidden.add(it) }
-                st.save(this)
+                st.save(this, profile.id)
                 rebuild()
             }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    // ---------------------------------------------------------------- touch drag & drop
+    private fun showPresets() {
+        val names = ViewState.presetNames(this, profile.id)
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("+ Mojooda layout save karein" to {
+            askText("Preset ka naam (jaise Raat, Din)", "") { n ->
+                ViewState.savePreset(this, profile.id, n, st)
+                toast("\"$n\" save ho gaya")
+            }
+        })
+        names.forEach { n ->
+            items.add("▶  $n" to {
+                dialogItems(n, listOf(
+                    "Yeh layout lagayen" to {
+                        ViewState.loadPreset(this, profile.id, n, profile.names.size)?.let {
+                            st = it
+                            st.save(this, profile.id)
+                            rebuild()
+                        }
+                        Unit
+                    },
+                    "Delete karein" to { ViewState.deletePreset(this, profile.id, n) }
+                ))
+            })
+        }
+        dialogItems("Layout presets", items)
+    }
+
+    private fun showEvents() {
+        val ev = EventLog.list(this, profile.id)
+        if (ev.isEmpty()) {
+            toast("Abhi tak koi alert nahi aaya. App chalti rahe to NVR ke motion alerts yahan aayenge.")
+            return
+        }
+        val fmt = SimpleDateFormat("dd MMM  HH:mm:ss", Locale.US)
+        val labels = ev.map { "${fmt.format(Date(it.time))}   ${it.type}  ·  ${camLabel(it.cam)}" }.toTypedArray()
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Alerts (click = recording)")
+            .setItems(labels) { _, w ->
+                val e = ev[w]
+                if (e.cam in profile.names.indices) openPlayback(e.cam, e.time - 20000)
+            }
+            .setNeutralButton("List saaf karein") { _, _ -> EventLog.clear(this, profile.id) }
+            .setNegativeButton("Band", null)
+            .show()
+    }
+
+    private fun openPlayback(cam: Int, time: Long) {
+        stopTour()
+        openOwn(Intent(this, PlaybackActivity::class.java).putExtra("cam", cam).putExtra("time", time))
+    }
+
+    private fun rename(cam: Int) {
+        askText("Naya naam · D${cam + 1}", profile.names[cam]) { n ->
+            profile.names[cam] = n
+            Store.updateActive(this, profile)
+            if (current == cam) fullTitle.text = "D${cam + 1}  ·  $n"
+            camTiles.firstOrNull { it.cam == cam }?.view?.findViewById<TextView>(R.id.name)?.text = n
+            val api = isapi ?: return@askText
+            Thread {
+                val ok = try { api.rename(profile.ch(cam), n); true } catch (_: Exception) { false }
+                handler.post { toast(if (ok) "Naam app aur NVR dono mein badal gaya" else "App mein naam badal gaya (NVR ne qubool nahi kiya)") }
+            }.start()
+        }
+    }
+
+    private fun snapshot(cam: Int) {
+        val api = isapi ?: return
+        Toast.makeText(this, "Snapshot le raha hoon…", Toast.LENGTH_SHORT).show()
+        Thread {
+            try {
+                val bytes = api.snapshot(profile.ch(cam))
+                val f = Snapshots.save(this, bytes, "D${cam + 1}")
+                handler.post { askShare(f) }
+            } catch (e: Exception) {
+                handler.post { toast("Snapshot nahi mila: ${e.message}") }
+            }
+        }.start()
+    }
+
+    private fun askShare(f: File) {
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Snapshot save ho gaya")
+            .setMessage("Gallery › Pictures › HomeCCTV mein bhi save hai.")
+            .setPositiveButton("Share / WhatsApp") { _, _ ->
+                try {
+                    val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
+                    val i = Intent(Intent.ACTION_SEND).setType("image/jpeg")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    openOwn(Intent.createChooser(i, "Snapshot bhejein"))
+                } catch (_: Exception) {
+                    toast("Is device par share ki app nahi mili")
+                }
+            }
+            .setNegativeButton("OK", null)
+            .show()
+    }
+
+    // ================================================================ touch drag & drop
 
     private fun startDrag(v: View, cam: Int) {
         dragCam = cam
@@ -337,7 +695,7 @@ class MainActivity : Activity() {
                 val from = (e.localState as? Int) ?: return false
                 if (from == cam) return false
                 st.swap(from, cam)
-                st.save(this)
+                st.save(this, profile.id)
                 lastFocusCam = from
                 handler.post { rebuild() }
                 return true
@@ -347,7 +705,6 @@ class MainActivity : Activity() {
                 v.alpha = 1f
                 if (cam == dragCam) {
                     dragCam = -1
-                    // long press without moving anywhere = open the options menu
                     if (!e.result) handler.post { showCamMenu(cam) }
                 }
                 return true
@@ -356,7 +713,7 @@ class MainActivity : Activity() {
         return true
     }
 
-    // ---------------------------------------------------------------- playback
+    // ================================================================ playback
 
     private fun play(mp: MediaPlayer, url: String, audio: Boolean) {
         val vlc = libVlc ?: return
@@ -376,14 +733,27 @@ class MainActivity : Activity() {
         gridView.visibility = View.VISIBLE
         for (t in camTiles) {
             val mp = MediaPlayer(vlc)
-            mp.attachViews(t.video, null, false, false)
-            play(mp, cfg.url(t.cam, sub = t.sub), audio = false)
+            // TextureView: videos stay inside their own tile (no overlapping layers)
+            mp.attachViews(t.video, null, false, true)
+            mp.videoScale = MediaPlayer.ScaleType.SURFACE_FILL
+            val status = t.view.findViewById<TextView>(R.id.statusLabel)
+            mp.setEventListener { ev ->
+                when (ev.type) {
+                    MediaPlayer.Event.Playing -> if (t.cam !in offline) status.visibility = View.GONE
+                    MediaPlayer.Event.EncounteredError -> {
+                        status.text = "No signal"
+                        status.visibility = View.VISIBLE
+                    }
+                }
+            }
+            play(mp, profile.liveUrl(t.cam, sub = t.sub), audio = false)
             gridPlayers.add(mp)
         }
     }
 
     private fun stopGrid() {
         for (mp in gridPlayers) {
+            mp.setEventListener(null)
             mp.stop()
             mp.detachViews()
             mp.release()
@@ -397,18 +767,29 @@ class MainActivity : Activity() {
         lastFocusCam = cam
         stopGrid()
         stopFull()
+        // remove the grid completely so nothing of it shows behind the full-screen video
+        gridView.removeAllViews()
+        camTiles.clear()
+        settingsTile = null
         gridView.visibility = View.GONE
         fullView.visibility = View.VISIBLE
-        fullTitle.text = "D${cam + 1}  ·  ${cfg.names[cam]}"
+        resetZoom()
+        fullTitle.text = "D${cam + 1}  ·  ${profile.names[cam]}"
+        fullHint.text = "◀ ▶ camera badlein   ·   OK daba kar rakhein = menu (zoom, snapshot, recording)   ·   BACK = grid"
         val mp = MediaPlayer(vlc)
-        mp.attachViews(fullVideo, null, false, false)
-        play(mp, cfg.url(cam, sub = false), audio = true)
+        mp.attachViews(fullVideo, null, false, true)
+        mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+        mp.setEventListener { ev ->
+            if (ev.type == MediaPlayer.Event.Playing) mp.volume = if (audioOn) 100 else 0
+        }
+        play(mp, profile.liveUrl(cam, sub = false), audio = true)
         fullPlayer = mp
         fullView.requestFocus()
     }
 
     private fun stopFull() {
         fullPlayer?.let {
+            it.setEventListener(null)
             it.stop()
             it.detachViews()
             it.release()
@@ -417,9 +798,96 @@ class MainActivity : Activity() {
     }
 
     private fun backToGrid() {
+        stopTour()
         current = -1
+        resetZoom()
         stopFull()
         rebuild()
+    }
+
+    private fun showFullMenu() {
+        val cam = current
+        if (cam < 0) return
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("Zoom (arrows = hilayen, OK = aur zoom)" to {
+            zoomMode = true
+            setZoom(2f)
+            fullHint.text = "ZOOM  ·  arrows = hilayen  ·  OK = aur zoom  ·  BACK = zoom band"
+        })
+        items.add("Snapshot (tasveer)" to { snapshot(cam) })
+        items.add((if (audioOn) "Awaaz band karein" else "Awaaz on karein") to {
+            audioOn = !audioOn
+            fullPlayer?.volume = if (audioOn) 100 else 0
+        })
+        items.add("Is camera ki recording" to { openPlayback(cam, System.currentTimeMillis() - 10 * 60000L) })
+        items.add("Bari screen par lagayen (grid mein)" to { makeMain(cam); toast("Grid mein yeh camera bada dikhega") })
+        items.add("Naam badlein" to { rename(cam) })
+        dialogItems(camLabel(cam), items)
+    }
+
+    // ================================================================ zoom
+
+    private fun setZoom(z: Float) {
+        zoom = z.coerceIn(1f, 5f)
+        fullVideo.scaleX = zoom
+        fullVideo.scaleY = zoom
+        clampPan()
+    }
+
+    private fun pan(dx: Float, dy: Float) {
+        fullVideo.translationX += dx
+        fullVideo.translationY += dy
+        clampPan()
+    }
+
+    private fun clampPan() {
+        val mx = fullVideo.width * (zoom - 1f) / 2f
+        val my = fullVideo.height * (zoom - 1f) / 2f
+        fullVideo.translationX = fullVideo.translationX.coerceIn(-mx, mx)
+        fullVideo.translationY = fullVideo.translationY.coerceIn(-my, my)
+    }
+
+    private fun cycleZoom() {
+        val next = listOf(1.5f, 2f, 3f, 4f).firstOrNull { it > zoom + 0.01f }
+        if (next == null) resetZoom() else setZoom(next)
+    }
+
+    private fun resetZoom() {
+        zoomMode = false
+        zoom = 1f
+        fullVideo.scaleX = 1f
+        fullVideo.scaleY = 1f
+        fullVideo.translationX = 0f
+        fullVideo.translationY = 0f
+    }
+
+    // ================================================================ auto rotate
+
+    private fun startTour() {
+        val list = st.displayList()
+        if (list.isEmpty()) return
+        tourOn = true
+        showFull(list[0])
+        showBanner("Auto rotate: har ${app.tourSec} sec  ·  koi bhi button = band", 0xE63B9CFF.toInt(), 4000)
+        handler.removeCallbacks(tourStep)
+        handler.postDelayed(tourStep, app.tourSec * 1000L)
+    }
+
+    private val tourStep: Runnable = object : Runnable {
+        override fun run() {
+            if (!tourOn || !started) return
+            val list = st.displayList()
+            if (list.isEmpty()) { stopTour(); return }
+            val pos = list.indexOf(current)
+            showFull(list[(pos + 1) % list.size])
+            handler.postDelayed(this, app.tourSec * 1000L)
+        }
+    }
+
+    private fun stopTour() {
+        if (!tourOn) return
+        tourOn = false
+        handler.removeCallbacks(tourStep)
     }
 
     private fun tickClock() {
@@ -427,25 +895,46 @@ class MainActivity : Activity() {
         handler.postDelayed({ tickClock() }, 1000)
     }
 
-    // ---------------------------------------------------------------- remote keys
+    // ================================================================ remote keys
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (tourOn && event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
+            event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE
+        ) {
+            stopTour()
+            showBanner("Auto rotate band", 0xE63B9CFF.toInt(), 2500)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (current >= 0) {
-            val list = st.displayList()
-            val pos = list.indexOf(current)
-            if (list.isNotEmpty() && pos >= 0) {
+            if (zoomMode || zoom > 1f) {
+                val sx = fullVideo.width * 0.08f
+                val sy = fullVideo.height * 0.08f
                 when (keyCode) {
-                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> {
-                        showFull(list[(pos + 1) % list.size]); return true
-                    }
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
-                        showFull(list[(pos + list.size - 1) % list.size]); return true
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { pan(sx, 0f); return true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { pan(-sx, 0f); return true }
+                    KeyEvent.KEYCODE_DPAD_UP -> { pan(0f, sy); return true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { pan(0f, -sy); return true }
+                }
+            } else {
+                val list = st.displayList()
+                val pos = list.indexOf(current)
+                if (list.isNotEmpty() && pos >= 0) {
+                    when (keyCode) {
+                        KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                            showFull(list[(pos + 1) % list.size]); return true
+                        }
+                        KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                            showFull(list[(pos + list.size - 1) % list.size]); return true
+                        }
                     }
                 }
             }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) {
-                backToGrid(); return true
-            }
+            if (keyCode == KeyEvent.KEYCODE_MENU) { showFullMenu(); return true }
         } else if (keyCode == KeyEvent.KEYCODE_MENU && currentFocus == settingsTile) {
             showMainMenu(); return true
         }
@@ -455,6 +944,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            current >= 0 && (zoomMode || zoom > 1f) -> {
+                resetZoom()
+                fullHint.text = "◀ ▶ camera badlein   ·   OK daba kar rakhein = menu   ·   BACK = grid"
+            }
             current >= 0 -> backToGrid()
             moveCam >= 0 -> cancelMove()
             else -> super.onBackPressed()

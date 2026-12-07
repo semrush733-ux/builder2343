@@ -11,8 +11,8 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "2.0"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
@@ -37,4 +37,5 @@ android {
 
 dependencies {
     implementation("org.videolan.android:libvlc-all:3.5.1")
+    implementation("androidx.core:core:1.13.1")
 }

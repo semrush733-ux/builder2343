@@ -1,9 +1,10 @@
 package com.bwpexperts.cctvtv
 
 import android.content.Context
+import org.json.JSONObject
 
 /**
- * Screen layout the user arranges on the TV:
+ * Screen layout the user arranges on the TV (per NVR):
  *  order  - camera indexes in display order (drag-drop / move changes it)
  *  hidden - cameras not shown
  *  main   - camera shown big in "focus" layout
@@ -17,11 +18,12 @@ class ViewState(
 ) {
     fun visible(): List<Int> = order.filter { it !in hidden }
 
-    /** Visible list with the main camera first when focus layout is on. */
-    fun displayList(): List<Int> {
+    /** Display order. [forceMain] (motion alert) is shown big even in grid layout. */
+    fun displayList(forceMain: Int = -1): List<Int> {
         val vis = visible()
-        if (!focus || vis.size < 2) return vis
-        val m = mainOrFirst() ?: return vis
+        val useFocus = focus || forceMain in vis
+        if (!useFocus || vis.size < 2) return vis
+        val m = if (forceMain in vis) forceMain else (mainOrFirst() ?: return vis)
         return listOf(m) + vis.filter { it != m }
     }
 
@@ -49,29 +51,68 @@ class ViewState(
         if (main == cam) main = -1
     }
 
-    fun save(c: Context) {
-        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("order", order.joinToString(","))
-            .putString("hidden", hidden.joinToString(","))
-            .putInt("main", main)
-            .putBoolean("focus", focus)
-            .apply()
+    fun toJson(): JSONObject = JSONObject()
+        .put("order", order.joinToString(","))
+        .put("hidden", hidden.joinToString(","))
+        .put("main", main)
+        .put("focus", focus)
+
+    fun save(c: Context, pid: String) {
+        prefs(c, pid).edit().putString("state", toJson().toString()).apply()
     }
 
     companion object {
-        private const val PREFS = "layout"
+        private fun prefs(c: Context, pid: String) = c.getSharedPreferences("layout_$pid", Context.MODE_PRIVATE)
 
         private fun ints(s: String?): List<Int> =
             s?.split(",")?.mapNotNull { it.trim().toIntOrNull() } ?: emptyList()
 
-        fun load(c: Context, cameraCount: Int): ViewState {
-            val sp = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val valid = 0 until cameraCount
-            val order = ints(sp.getString("order", null)).filter { it in valid }.distinct().toMutableList()
+        private fun fromJson(o: JSONObject?, count: Int): ViewState {
+            val valid = 0 until count
+            val order = ints(o?.optString("order")).filter { it in valid }.distinct().toMutableList()
             for (i in valid) if (i !in order) order.add(i)
-            val hidden = ints(sp.getString("hidden", null)).filter { it in valid }.toMutableSet()
-            val main = sp.getInt("main", 0).let { if (it in valid) it else -1 }
-            return ViewState(order, hidden, main, sp.getBoolean("focus", false))
+            val hidden = ints(o?.optString("hidden")).filter { it in valid }.toMutableSet()
+            val main = (o?.optInt("main", 0) ?: 0).let { if (it in valid) it else -1 }
+            return ViewState(order, hidden, main, o?.optBoolean("focus", false) ?: false)
+        }
+
+        fun load(c: Context, pid: String, count: Int): ViewState {
+            val raw = prefs(c, pid).getString("state", null)
+            if (raw != null) return try { fromJson(JSONObject(raw), count) } catch (_: Exception) { fromJson(null, count) }
+            // upgrade from v1.1 (one NVR, flat keys)
+            val old = c.getSharedPreferences("layout", Context.MODE_PRIVATE)
+            if (pid == "home" && old.contains("order")) {
+                val o = JSONObject()
+                    .put("order", old.getString("order", ""))
+                    .put("hidden", old.getString("hidden", ""))
+                    .put("main", old.getInt("main", 0))
+                    .put("focus", old.getBoolean("focus", false))
+                return fromJson(o, count)
+            }
+            return fromJson(null, count)
+        }
+
+        // ---------- presets (saved layouts like "Raat", "Din")
+
+        private fun presets(c: Context, pid: String): JSONObject =
+            try { JSONObject(prefs(c, pid).getString("presets", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+
+        fun presetNames(c: Context, pid: String): List<String> = presets(c, pid).keys().asSequence().toList().sorted()
+
+        fun savePreset(c: Context, pid: String, name: String, st: ViewState) {
+            val p = presets(c, pid).put(name, st.toJson())
+            prefs(c, pid).edit().putString("presets", p.toString()).apply()
+        }
+
+        fun loadPreset(c: Context, pid: String, name: String, count: Int): ViewState? {
+            val o = presets(c, pid).optJSONObject(name) ?: return null
+            return fromJson(o, count)
+        }
+
+        fun deletePreset(c: Context, pid: String, name: String) {
+            val p = presets(c, pid)
+            p.remove(name)
+            prefs(c, pid).edit().putString("presets", p.toString()).apply()
         }
     }
 }

@@ -1,0 +1,195 @@
+package com.bwpexperts.cctvtv
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** One NVR (the app can hold several: home, shop, ...). */
+data class NvrProfile(
+    val id: String,
+    var label: String,
+    var ip: String,
+    var rtspPort: Int,
+    var httpPort: Int,
+    var user: String,
+    var pass: String,
+    var names: MutableList<String>,
+    var channels: MutableList<Int>
+) {
+    val isSet: Boolean
+        get() = ip.isNotBlank() && user.isNotBlank() && pass.isNotBlank() && names.isNotEmpty()
+
+    /** NVR channel number (D1 = 1) of camera index i. */
+    fun ch(i: Int): Int = channels.getOrNull(i) ?: (i + 1)
+
+    private fun auth() = Uri.encode(user) + ":" + Uri.encode(pass)
+
+    fun liveUrl(i: Int, sub: Boolean): String =
+        "rtsp://${auth()}@$ip:$rtspPort/Streaming/Channels/${ch(i) * 100 + if (sub) 2 else 1}"
+
+    fun playbackUrl(i: Int, startMs: Long): String {
+        val f = SimpleDateFormat("yyyyMMdd'T'HHmmss'Z'", Locale.US)
+        return "rtsp://${auth()}@$ip:$rtspPort/Streaming/tracks/${ch(i) * 100 + 1}?starttime=${f.format(Date(startMs))}"
+    }
+
+    fun normalize() {
+        while (channels.size < names.size) channels.add((channels.maxOrNull() ?: 0) + 1)
+        while (channels.size > names.size) channels.removeAt(channels.size - 1)
+    }
+
+    fun toJson(): JSONObject = JSONObject()
+        .put("id", id).put("label", label).put("ip", ip)
+        .put("rtspPort", rtspPort).put("httpPort", httpPort)
+        .put("user", user).put("pass", pass)
+        .put("names", JSONArray(names)).put("channels", JSONArray(channels))
+
+    companion object {
+        val DEFAULT_NAMES = listOf("Camera 03", "Cam 1", "Camera 01", "Camera 02", "Camera 01", "Camera 01", "Camera 01")
+
+        fun fromJson(o: JSONObject): NvrProfile {
+            val n = o.optJSONArray("names") ?: JSONArray()
+            val c = o.optJSONArray("channels") ?: JSONArray()
+            val p = NvrProfile(
+                id = o.optString("id", "p" + System.currentTimeMillis()),
+                label = o.optString("label", "NVR"),
+                ip = o.optString("ip", ""),
+                rtspPort = o.optInt("rtspPort", 554),
+                httpPort = o.optInt("httpPort", 80),
+                user = o.optString("user", "admin"),
+                pass = o.optString("pass", ""),
+                names = (0 until n.length()).map { n.optString(it) }.toMutableList(),
+                channels = (0 until c.length()).map { c.optInt(it) }.toMutableList()
+            )
+            p.normalize()
+            return p
+        }
+
+        fun blank() = NvrProfile(
+            "p" + System.currentTimeMillis(), "Naya NVR", "", 554, 80, "admin", "",
+            mutableListOf(), mutableListOf()
+        )
+    }
+}
+
+data class AppSettings(
+    var pin: String = "",
+    var tourSec: Int = 15,
+    var motionFocus: Boolean = true,
+    var offlineAlert: Boolean = true,
+    var autoStart: Boolean = false
+)
+
+object Store {
+    private const val P = "store"
+
+    fun profiles(c: Context): MutableList<NvrProfile> {
+        val sp = c.getSharedPreferences(P, Context.MODE_PRIVATE)
+        sp.getString("profiles", null)?.let { raw ->
+            try {
+                val arr = JSONArray(raw)
+                val l = (0 until arr.length()).map { NvrProfile.fromJson(arr.getJSONObject(it)) }.toMutableList()
+                if (l.isNotEmpty()) return l
+            } catch (_: Exception) {
+            }
+        }
+        // first run, or upgrade from v1.x (single NVR settings)
+        val old = c.getSharedPreferences("cfg", Context.MODE_PRIVATE)
+        val names = old.getString("names", null)
+            ?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toMutableList()
+            ?: NvrProfile.DEFAULT_NAMES.toMutableList()
+        val p = NvrProfile(
+            "home", "Ghar",
+            old.getString("ip", "192.168.1.16") ?: "",
+            old.getInt("port", 554), 80,
+            old.getString("user", "admin") ?: "",
+            old.getString("pass", "") ?: "",
+            names, names.indices.map { it + 1 }.toMutableList()
+        )
+        val l = mutableListOf(p)
+        saveProfiles(c, l)
+        return l
+    }
+
+    fun saveProfiles(c: Context, list: List<NvrProfile>) {
+        val arr = JSONArray()
+        list.forEach { it.normalize(); arr.put(it.toJson()) }
+        c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putString("profiles", arr.toString()).apply()
+    }
+
+    fun activeIndex(c: Context): Int = c.getSharedPreferences(P, Context.MODE_PRIVATE).getInt("active", 0)
+
+    fun setActive(c: Context, i: Int) {
+        c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putInt("active", i).apply()
+    }
+
+    fun active(c: Context): NvrProfile {
+        val l = profiles(c)
+        return l[activeIndex(c).coerceIn(0, l.size - 1)]
+    }
+
+    fun updateActive(c: Context, p: NvrProfile) {
+        val l = profiles(c)
+        val i = l.indexOfFirst { it.id == p.id }
+        if (i >= 0) l[i] = p else l.add(p)
+        saveProfiles(c, l)
+    }
+
+    fun app(c: Context): AppSettings {
+        val sp = c.getSharedPreferences(P, Context.MODE_PRIVATE)
+        val oldAuto = c.getSharedPreferences("cfg", Context.MODE_PRIVATE).getBoolean("auto", false)
+        return AppSettings(
+            pin = sp.getString("pin", "") ?: "",
+            tourSec = sp.getInt("tourSec", 15),
+            motionFocus = sp.getBoolean("motionFocus", true),
+            offlineAlert = sp.getBoolean("offlineAlert", true),
+            autoStart = sp.getBoolean("autoStart", oldAuto)
+        )
+    }
+
+    fun saveApp(c: Context, a: AppSettings) {
+        c.getSharedPreferences(P, Context.MODE_PRIVATE).edit()
+            .putString("pin", a.pin)
+            .putInt("tourSec", a.tourSec.coerceIn(5, 600))
+            .putBoolean("motionFocus", a.motionFocus)
+            .putBoolean("offlineAlert", a.offlineAlert)
+            .putBoolean("autoStart", a.autoStart)
+            .apply()
+    }
+}
+
+data class CamEvent(val time: Long, val cam: Int, val type: String)
+
+/** Alerts received while the app runs (newest first, last 300). */
+object EventLog {
+    private fun key(pid: String) = "events_$pid"
+
+    fun list(c: Context, pid: String): List<CamEvent> {
+        val raw = c.getSharedPreferences("events", Context.MODE_PRIVATE).getString(key(pid), null) ?: return emptyList()
+        return try {
+            val a = JSONArray(raw)
+            (0 until a.length()).map {
+                val o = a.getJSONObject(it)
+                CamEvent(o.getLong("t"), o.getInt("c"), o.getString("y"))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun add(c: Context, pid: String, cam: Int, type: String) {
+        val l = ArrayList(list(c, pid))
+        l.add(0, CamEvent(System.currentTimeMillis(), cam, type))
+        while (l.size > 300) l.removeAt(l.size - 1)
+        val a = JSONArray()
+        l.forEach { a.put(JSONObject().put("t", it.time).put("c", it.cam).put("y", it.type)) }
+        c.getSharedPreferences("events", Context.MODE_PRIVATE).edit().putString(key(pid), a.toString()).apply()
+    }
+
+    fun clear(c: Context, pid: String) {
+        c.getSharedPreferences("events", Context.MODE_PRIVATE).edit().remove(key(pid)).apply()
+    }
+}
