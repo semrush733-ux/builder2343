@@ -5,7 +5,11 @@ Hikvision NVR ke saare cameras Android TV par live grid mein dikhata hai (LibVLC
 - Grid: har camera sub stream (x02) par, kam bandwidth.
 - OK / click: woh camera full screen, main stream (x01) HD.
 - ◀ ▶ (ya Channel +/-): agla / pichla camera. BACK ya OK: grid par wapas.
-- Aakhri tile ya remote ka MENU button: Settings (NVR IP, port, username, password, camera names, auto start).
+- Camera par OK daba kar rakhein (ya MENU): Full screen / Bari screen par lagayen / Jagah badlein (move) / Hide.
+- Move: camera utha kar arrow se nayi jagah par OK dabayen (BACK = cancel). Touch ya mouse: daba kar drag-drop.
+- Bari screen layout: ek camera bada (HD main stream), baaqi chhote side aur neeche.
+- Aakhri tile (Menu): layout badlein, hidden cameras wapas lao, NVR settings.
+- Order, bari screen aur hidden cameras TV par save rehte hain.
 - TV aur NVR ek hi WiFi / network par hone chahiyein.
 
 ## APK kaise bane

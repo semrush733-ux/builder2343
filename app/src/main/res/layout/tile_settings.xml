@@ -13,7 +13,7 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="⚙  Settings\n\nOK = full screen\n◀ ▶ = camera badlein\nBACK = grid"
+        android:text="⚙  Menu / Settings\n\nCamera par OK = full screen\nCamera par OK daba kar rakhein\n= move · bari screen · hide\nTouch: daba kar drag-drop"
         android:textColor="@color/muted"
         android:textSize="13sp" />
 </FrameLayout>
