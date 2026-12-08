@@ -66,7 +66,23 @@ object Telegram {
         .retryOnConnectionFailure(true)
         .build()
 
-    private fun url(token: String, method: String) = "https://api.telegram.org/bot$token/$method"
+    const val DEFAULT_BASE = "https://api.telegram.org"
+
+    /** Telegram API address: the official one, or the user's relay (e.g. a Cloudflare Worker). */
+    @Volatile var base = DEFAULT_BASE
+
+    fun normalize(addr: String): String {
+        var a = addr.trim().trimEnd('/')
+        if (a.isEmpty()) return DEFAULT_BASE
+        if (!a.startsWith("http://") && !a.startsWith("https://")) a = "https://$a"
+        return a
+    }
+
+    fun configure(a: AppSettings) {
+        base = normalize(a.tgRelay)
+    }
+
+    private fun url(token: String, method: String) = "$base/bot$token/$method"
 
     private fun call(req: Request): String {
         client.newCall(req).execute().use { r ->
@@ -118,7 +134,7 @@ object Telegram {
     fun downloadFile(token: String, fileId: String): ByteArray {
         val s = call(Request.Builder().url(url(token, "getFile?file_id=$fileId")).build())
         val path = JSONObject(s).getJSONObject("result").getString("file_path")
-        client.newCall(Request.Builder().url("https://api.telegram.org/file/bot$token/$path").build()).execute().use { r ->
+        client.newCall(Request.Builder().url("$base/file/bot$token/$path").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             return r.body?.bytes() ?: ByteArray(0)
         }
