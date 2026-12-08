@@ -11,18 +11,33 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 14
-        versionName = "4.2"
+        versionCode = 15
+        versionName = "4.2.1"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
+    }
+
+    // One permanent signing key for every build (kept in GitHub Secrets, never in the repo),
+    // so each new APK installs as an update over the old one.
+    val ksPath = System.getenv("HOMECCTV_KEYSTORE_PATH")
+    val ksPass = System.getenv("HOMECCTV_KEYSTORE_PASSWORD")
+    val hasKey = !ksPath.isNullOrBlank() && !ksPass.isNullOrBlank() && file(ksPath).exists()
+    signingConfigs {
+        create("release") {
+            if (hasKey) {
+                storeFile = file(ksPath!!)
+                storePassword = ksPass
+                keyAlias = "homecctv"
+                keyPassword = ksPass
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Debug key se sign hota hai taake APK seedha install ho jaye
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
 

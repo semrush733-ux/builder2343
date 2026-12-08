@@ -21,7 +21,20 @@ jobs:
           cache: gradle
 
 
+      - name: Signing key (from GitHub Secrets)
+        env:
+          KEY_B64: ${{ secrets.HOMECCTV_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/homecctv.jks"
+            echo "HOMECCTV_KEYSTORE_PATH=$RUNNER_TEMP/homecctv.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::HOMECCTV_KEYSTORE_B64 secret missing - APK signed with a temporary key (updates will need uninstall)"
+          fi
+
       - name: Build APK
+        env:
+          HOMECCTV_KEYSTORE_PASSWORD: ${{ secrets.HOMECCTV_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon || (sleep 60 && ./gradlew assembleRelease --no-daemon)
