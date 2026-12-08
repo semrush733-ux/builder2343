@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private var statusThread: Thread? = null
     @Volatile private var statusRunning = false
     private val offline = HashSet<Int>()
+    private val subFailed = HashSet<Int>()   // cameras whose sub stream didn't play
     private val lastAlertAt = HashMap<String, Long>()
 
     private lateinit var gridView: GridLayout
@@ -737,16 +738,32 @@ class MainActivity : Activity() {
             mp.attachViews(t.video, null, false, true)
             mp.videoScale = MediaPlayer.ScaleType.SURFACE_FILL
             val status = t.view.findViewById<TextView>(R.id.statusLabel)
+            // some cameras have the 2nd (sub) stream off or in a codec the TV can't play:
+            // then use the main stream for that camera
+            var useSub = t.sub && t.cam !in subFailed
             mp.setEventListener { ev ->
                 when (ev.type) {
-                    MediaPlayer.Event.Playing -> if (t.cam !in offline) status.visibility = View.GONE
-                    MediaPlayer.Event.EncounteredError -> {
-                        status.text = "No signal"
-                        status.visibility = View.VISIBLE
+                    MediaPlayer.Event.Playing -> {
+                        status.visibility = View.GONE
+                        if (offline.remove(t.cam)) updateModeLabel()
+                    }
+                    MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
+                        if (useSub) {
+                            useSub = false
+                            subFailed.add(t.cam)
+                            status.text = "Connecting…"
+                            handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false) }
+                        } else {
+                            status.text = "No signal · dobara koshish…"
+                            status.visibility = View.VISIBLE
+                            handler.postDelayed({
+                                if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false)
+                            }, 15000)
+                        }
                     }
                 }
             }
-            play(mp, profile.liveUrl(t.cam, sub = t.sub), audio = false)
+            play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false)
             gridPlayers.add(mp)
         }
     }
@@ -780,7 +797,15 @@ class MainActivity : Activity() {
         mp.attachViews(fullVideo, null, false, true)
         mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
         mp.setEventListener { ev ->
-            if (ev.type == MediaPlayer.Event.Playing) mp.volume = if (audioOn) 100 else 0
+            when (ev.type) {
+                MediaPlayer.Event.Playing -> mp.volume = if (audioOn) 100 else 0
+                MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
+                    showBanner("No signal · ${camLabel(cam)} · dobara koshish…", 0xE6DC2626.toInt(), 4000)
+                    handler.postDelayed({
+                        if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true)
+                    }, 8000)
+                }
+            }
         }
         play(mp, profile.liveUrl(cam, sub = false), audio = true)
         fullPlayer = mp
