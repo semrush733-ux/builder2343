@@ -17,14 +17,44 @@ import java.util.concurrent.TimeUnit
 /** Sends alerts to the user's own Telegram bot. Call from a background thread. */
 object Telegram {
 
+    /** Telegram Bot API's published IPv4 addresses (used if DNS gives none). */
+    private val knownIpv4 = listOf("149.154.167.220", "149.154.167.99")
+
+    /** Cloudflare DNS over HTTPS, called by IP so the provider's DNS is not needed. */
+    private val dohClient = OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(6, TimeUnit.SECONDS)
+        .build()
+
+    private fun dohIpv4(host: String): List<InetAddress> = try {
+        val req = Request.Builder()
+            .url("https://1.1.1.1/dns-query?name=$host&type=A")
+            .header("accept", "application/dns-json")
+            .build()
+        dohClient.newCall(req).execute().use { r ->
+            val ans = JSONObject(r.body?.string() ?: "{}").optJSONArray("Answer") ?: JSONArray()
+            (0 until ans.length()).mapNotNull { i ->
+                val a = ans.getJSONObject(i)
+                if (a.optInt("type") == 1) InetAddress.getByName(a.getString("data")) else null
+            }
+        }
+    } catch (_: Exception) {
+        emptyList()
+    }
+
     /**
-     * Many home connections have no working IPv6. Android tried Telegram's IPv6 address first
-     * and timed out, so normal IPv4 addresses go first and IPv6 is only a fallback.
+     * Some home connections have no working IPv6, and some providers' DNS gives no IPv4 address
+     * for api.telegram.org. Order: system IPv4 → Cloudflare DNS IPv4 → known Telegram IPv4 → IPv6.
      */
     private val ipv4First = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
-            val all = InetAddress.getAllByName(hostname).toList()
-            return all.filterIsInstance<Inet4Address>() + all.filter { it !is Inet4Address }
+            val sys = try { InetAddress.getAllByName(hostname).toList() } catch (_: Exception) { emptyList() }
+            val v4 = sys.filterIsInstance<Inet4Address>().toMutableList<InetAddress>()
+            if (v4.isEmpty()) v4.addAll(dohIpv4(hostname))
+            if (v4.isEmpty() && hostname == "api.telegram.org") v4.addAll(knownIpv4.map { InetAddress.getByName(it) })
+            val all = v4 + sys.filter { it !is Inet4Address }
+            if (all.isEmpty()) throw java.net.UnknownHostException(hostname)
+            return all
         }
     }
 
