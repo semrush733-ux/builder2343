@@ -11,7 +11,8 @@ class TelegramBot(
     private val ctx: Context,
     private val main: Handler,
     private val onCommand: (cmd: String, arg: String) -> Unit,
-    private val onBackupFile: (ByteArray) -> Unit
+    private val onBackupFile: (ByteArray) -> Unit,
+    private val onVoice: (ByteArray, String) -> Unit
 ) {
     @Volatile private var running = false
     private var t: Thread? = null
@@ -47,6 +48,14 @@ class TelegramBot(
                         if (doc != null && doc.optString("file_name").startsWith("HomeCCTV-backup")) {
                             val bytes = Telegram.downloadFile(a.tgToken, doc.getString("file_id"))
                             main.post { onBackupFile(bytes) }
+                            continue
+                        }
+                        // voice note / audio file: play it on the TV
+                        val voice = msg.optJSONObject("voice") ?: msg.optJSONObject("audio")
+                        if (voice != null) {
+                            val bytes = Telegram.downloadFile(a.tgToken, voice.getString("file_id"))
+                            val ext = if (msg.has("voice")) "ogg" else (voice.optString("file_name").substringAfterLast('.', "mp3"))
+                            main.post { onVoice(bytes, ext) }
                             continue
                         }
                         val text = msg.optString("text").trim()

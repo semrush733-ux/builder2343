@@ -189,6 +189,10 @@ class MainActivity : Activity() {
     private fun stopAll() {
         if (!started) return
         started = false
+        voicePlayer?.let { it.stop(); it.release() }
+        voicePlayer = null
+        tts?.shutdown()
+        tts = null
         tourOn = false
         handler.removeCallbacksAndMessages(null)
         stopMonitors()
@@ -240,7 +244,8 @@ class MainActivity : Activity() {
     private fun startMonitors() {
         val api = isapi ?: return
         checkHdd()
-        bot = TelegramBot(this, handler, { cmd, arg -> onBotCommand(cmd, arg) }, { bytes -> onBackupReceived(bytes) })
+        bot = TelegramBot(this, handler, { cmd, arg -> onBotCommand(cmd, arg) }, { bytes -> onBackupReceived(bytes) },
+            { bytes, ext -> playVoice(bytes, ext) })
             .also { it.start() }
         handler.removeCallbacks(minuteTick)
         handler.postDelayed(minuteTick, 10000)
@@ -428,6 +433,8 @@ class MainActivity : Activity() {
                     "/auto – follow the night schedule\n" +
                     "/summary – today's summary now\n" +
                     "/backup – send a settings backup\n" +
+                    "/say hello – the TV reads your text aloud\n" +
+                    "🎤 Send a voice note – it plays on the TV\n" +
                     "Send a HomeCCTV-backup file to restore settings."
             )
             "/snap", "/photo" -> {
@@ -461,7 +468,69 @@ class MainActivity : Activity() {
             }
             "/summary" -> sendSummary(force = true)
             "/backup" -> sendBackupToTelegram()
+            "/say", "/speak" -> {
+                if (arg.isBlank()) { reply("Write the text after /say, e.g. /say Dinner is ready"); return }
+                speak(arg)
+                reply("🔊 Speaking on the TV: $arg")
+            }
             else -> reply("Unknown command. Send /help")
+        }
+    }
+
+    // ================================================================ voice to TV
+
+    private var voicePlayer: MediaPlayer? = null
+    private var tts: android.speech.tts.TextToSpeech? = null
+
+    /** Plays a voice note / audio file sent to the bot through the TV speakers. */
+    private fun playVoice(bytes: ByteArray, ext: String) {
+        val vlc = libVlc ?: return
+        undim()
+        try {
+            val f = java.io.File(cacheDir, "voice_${System.currentTimeMillis()}.$ext")
+            f.writeBytes(bytes)
+            voicePlayer?.let { it.stop(); it.release() }
+            val mp = MediaPlayer(vlc)
+            mp.setEventListener { ev ->
+                if (ev.type == MediaPlayer.Event.EndReached || ev.type == MediaPlayer.Event.EncounteredError) {
+                    handler.post {
+                        if (voicePlayer === mp) { mp.release(); voicePlayer = null }
+                        fullPlayer?.volume = if (audioOn) 100 else 0
+                        f.delete()
+                    }
+                }
+            }
+            val media = Media(vlc, Uri.fromFile(f))
+            mp.media = media
+            media.release()
+            fullPlayer?.volume = 0          // quiet the camera sound while the voice plays
+            mp.volume = 100
+            mp.play()
+            voicePlayer = mp
+            showBanner("🔊  Voice message from phone", 0xE63B9CFF.toInt(), 6000)
+            reply("🔊 Playing on the TV")
+        } catch (e: Exception) {
+            reply("Could not play the voice message: ${e.message}")
+        }
+    }
+
+    /** Reads text aloud with the TV's text-to-speech voice. */
+    private fun speak(text: String) {
+        undim()
+        showBanner("🔊  $text", 0xE63B9CFF.toInt(), 8000)
+        val t = tts
+        if (t != null) {
+            t.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "hcctv" + System.currentTimeMillis())
+            return
+        }
+        var created: android.speech.tts.TextToSpeech? = null
+        created = android.speech.tts.TextToSpeech(this) { status ->
+            if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                tts = created
+                created?.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "hcctv" + System.currentTimeMillis())
+            } else {
+                reply("This TV has no text-to-speech voice. Send a voice note instead.")
+            }
         }
     }
 
