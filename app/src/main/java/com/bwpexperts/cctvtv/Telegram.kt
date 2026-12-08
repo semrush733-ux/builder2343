@@ -64,6 +64,51 @@ object Telegram {
         readAll(c)
     }
 
+    /** Long-polls new messages for the bot (waits up to [timeoutSec]). */
+    fun getUpdates(token: String, offset: Long, timeoutSec: Int): org.json.JSONArray {
+        val c = URL("https://api.telegram.org/bot$token/getUpdates?timeout=$timeoutSec&offset=$offset")
+            .openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = (timeoutSec + 15) * 1000
+        return JSONObject(readAll(c)).optJSONArray("result") ?: org.json.JSONArray()
+    }
+
+    /** Downloads a file someone sent to the bot. */
+    fun downloadFile(token: String, fileId: String): ByteArray {
+        val c = api(token, "getFile?file_id=" + URLEncoder.encode(fileId, "UTF-8")).openConnection() as HttpURLConnection
+        c.connectTimeout = 10000
+        c.readTimeout = 20000
+        val path = JSONObject(readAll(c)).getJSONObject("result").getString("file_path")
+        val d = URL("https://api.telegram.org/file/bot$token/$path").openConnection() as HttpURLConnection
+        d.connectTimeout = 10000
+        d.readTimeout = 60000
+        try { return d.inputStream.readBytes() } finally { d.disconnect() }
+    }
+
+    /** Any file (video clip, backup) with a caption. */
+    fun sendDocument(token: String, chat: String, bytes: ByteArray, fileName: String, caption: String, mime: String) {
+        val boundary = "----HomeCCTV" + System.currentTimeMillis()
+        val out = ByteArrayOutputStream()
+        fun field(name: String, value: String) {
+            out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+        }
+        field("chat_id", chat)
+        field("caption", caption)
+        out.write("--$boundary\r\nContent-Disposition: form-data; name=\"document\"; filename=\"$fileName\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
+        out.write(bytes)
+        out.write("\r\n--$boundary--\r\n".toByteArray())
+        val all = out.toByteArray()
+        val c = api(token, "sendDocument").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"
+        c.connectTimeout = 10000
+        c.readTimeout = 120000
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
+        c.setFixedLengthStreamingMode(all.size)
+        c.outputStream.use { it.write(all) }
+        readAll(c)
+    }
+
     /** Chat id of the last person who wrote to the bot (send the bot any message first). */
     fun findChatId(token: String): String? {
         val c = api(token, "getUpdates").openConnection() as HttpURLConnection

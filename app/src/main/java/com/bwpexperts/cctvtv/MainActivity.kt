@@ -71,6 +71,16 @@ class MainActivity : Activity() {
     private lateinit var menuBtn: TextView
 
     private var fullPlayer: MediaPlayer? = null
+    private var bot: TelegramBot? = null
+    private var dimView: View? = null
+    private var lastInputAt = System.currentTimeMillis()
+    private var pipFromGrid = false
+    private var ptzMode = false
+    private val ptzExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Frozen-stream watchdog: player -> (last time, when it last changed, how to restart it). */
+    private class Watch(var lastTime: Long, var changedAt: Long, val restart: () -> Unit)
+    private val watches = HashMap<MediaPlayer, Watch>()
     private var current = -1          // camera full screen, -1 = grid
     private var lastFocusCam = -1
     private var moveCam = -1          // camera picked up with the remote
@@ -101,6 +111,7 @@ class MainActivity : Activity() {
         nvrLabel = findViewById(R.id.nvr)
         modeLabel = findViewById(R.id.modeLabel)
         banner = findViewById(R.id.banner)
+        dimView = findViewById(R.id.dimView)
         menuPanel = findViewById(R.id.menuPanel)
         menuItems = findViewById(R.id.menuItems)
         menuBtn = findViewById(R.id.menuBtn)
@@ -228,6 +239,12 @@ class MainActivity : Activity() {
     private fun startMonitors() {
         val api = isapi ?: return
         checkHdd()
+        bot = TelegramBot(this, handler, { cmd, arg -> onBotCommand(cmd, arg) }, { bytes -> onBackupReceived(bytes) })
+            .also { it.start() }
+        handler.removeCallbacks(minuteTick)
+        handler.postDelayed(minuteTick, 10000)
+        handler.removeCallbacks(watchdogTick)
+        handler.postDelayed(watchdogTick, 20000)
         monitor = AlertMonitor(api) { ids, type -> handler.post { onAlert(ids, type) } }.also { it.start() }
         statusRunning = true
         statusThread = Thread {
@@ -243,6 +260,10 @@ class MainActivity : Activity() {
     }
 
     private fun stopMonitors() {
+        bot?.stop()
+        bot = null
+        handler.removeCallbacks(minuteTick)
+        handler.removeCallbacks(watchdogTick)
         monitor?.stop()
         monitor = null
         statusRunning = false
@@ -286,11 +307,16 @@ class MainActivity : Activity() {
         if (now - (lastAlertAt[key] ?: 0L) < 15000) return
         lastAlertAt[key] = now
         EventLog.add(this, profile.id, cam, label)
+        undim()
+        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode) {
+            // small window over another app: switch it to the camera with the alert
+            if (current != cam) showFull(cam)
+        }
         val night = app.isNight(now)
         showBanner("⚠  $label  ·  ${camLabel(cam)}", if (night) 0xE6DC2626.toInt() else 0xE6F59E0B.toInt(), 6000)
-        if (app.telegramReady && (!app.tgNightOnly || night)) sendTelegram(cam, label, withPhoto = label != "Video loss")
+        if (app.telegramAllowed(now)) sendTelegram(cam, label, withPhoto = label != "Video loss")
         if (label == "Video loss") return
-        if (night) {
+        if (app.alarmAllowed(now)) {
             if (app.nightAlarm) playAlarm()
             if (app.nightFull && moveCam < 0) {
                 stopTour()
@@ -372,6 +398,287 @@ class MainActivity : Activity() {
         Thread { try { Telegram.sendMessage(a.tgToken, a.tgChat, text) } catch (_: Exception) {} }.start()
     }
 
+    // ================================================================ Telegram commands
+
+    private fun reply(text: String) {
+        if (!app.telegramReady) return
+        sendTelegramText(text)
+    }
+
+    private fun findCams(arg: String): List<Int> {
+        val a = arg.trim().lowercase()
+        if (a.isEmpty() || a == "all") return st.visible()
+        val n = a.removePrefix("d").toIntOrNull()
+        if (n != null && n - 1 in profile.names.indices) return listOf(n - 1)
+        return profile.names.indices.filter { profile.names[it].lowercase().contains(a) }
+    }
+
+    private fun onBotCommand(cmd: String, arg: String) {
+        if (!started) return
+        when (cmd) {
+            "/start", "/help" -> reply(
+                "Home CCTV commands:\n" +
+                    "/snap – photo from every camera\n" +
+                    "/snap 3  or  /snap gate – one camera\n" +
+                    "/status – cameras, hard disk, alert mode\n" +
+                    "/events – last 10 alerts\n" +
+                    "/away – alerts all day (nobody home)\n" +
+                    "/home – alerts off\n" +
+                    "/auto – follow the night schedule\n" +
+                    "/summary – today's summary now\n" +
+                    "/backup – send a settings backup\n" +
+                    "Send a HomeCCTV-backup file to restore settings."
+            )
+            "/snap", "/photo" -> {
+                val cams = findCams(arg)
+                if (cams.isEmpty()) { reply("No camera matches \"$arg\". Try /snap 1 or /snap all"); return }
+                val api = isapi ?: return
+                val a = app
+                val list = cams.map { it to camLabel(it) }
+                val chs = cams.map { profile.ch(it) }
+                Thread {
+                    list.forEachIndexed { i, (_, label) ->
+                        val jpeg = try { api.snapshot(chs[i]) } catch (_: Exception) { null }
+                        try {
+                            Telegram.sendPhoto(a.tgToken, a.tgChat,
+                                "📷 $label · " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()) +
+                                    if (jpeg == null) " (no picture: camera offline?)" else "", jpeg)
+                        } catch (_: Exception) {}
+                    }
+                }.start()
+            }
+            "/status" -> statusText { reply(it) }
+            "/events" -> {
+                val ev = EventLog.list(this, profile.id).take(10)
+                val f = SimpleDateFormat("dd MMM HH:mm", Locale.US)
+                reply(if (ev.isEmpty()) "No alerts yet." else "Last alerts:\n" +
+                    ev.joinToString("\n") { "${f.format(Date(it.time))}  ${it.type} · ${camLabel(it.cam)}" })
+            }
+            "/away", "/home", "/auto" -> {
+                setArmMode(cmd.removePrefix("/"))
+                reply("Alert mode: ${app.armLabel}")
+            }
+            "/summary" -> sendSummary(force = true)
+            "/backup" -> sendBackupToTelegram()
+            else -> reply("Unknown command. Send /help")
+        }
+    }
+
+    private fun setArmMode(m: String) {
+        app.armMode = m
+        Store.saveApp(this, app)
+        showBanner("Alert mode: ${app.armLabel}", 0xE63B9CFF.toInt(), 4000)
+    }
+
+    /** Text with cameras, alert mode and hard disk (hard disk is read in the background). */
+    private fun statusText(done: (String) -> Unit) {
+        val api = isapi
+        val total = profile.names.size
+        val off = offline.map { camLabel(it) }
+        val head = "🏠 ${profile.label} · " + SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date()) + "\n" +
+            "Alert mode: ${app.armLabel}" + (if (app.isNight()) " · night now" else "") + "\n" +
+            "Cameras online: ${total - off.size} / $total" + (if (off.isNotEmpty()) "\nOffline: " + off.joinToString() else "")
+        Thread {
+            val hdd = try { api?.let { hddList(it) }?.joinToString("\n") ?: "" } catch (_: Exception) { "HDD: not available" }
+            handler.post { done(head + if (hdd.isNotBlank()) "\n$hdd" else "") }
+        }.start()
+    }
+
+    private fun sendSummary(force: Boolean) {
+        val since = System.currentTimeMillis() - 24 * 3600 * 1000L
+        val ev = EventLog.list(this, profile.id).filter { it.time >= since }
+        val byCam = ev.groupBy { it.cam }.entries.sortedByDescending { it.value.size }
+        val lines = if (byCam.isEmpty()) "No alerts in the last 24 hours." else byCam.joinToString("\n") { (cam, l) ->
+            "${camLabel(cam)}: " + l.groupBy { it.type }.entries.joinToString(", ") { "${it.value.size} ${it.key.lowercase()}" }
+        }
+        statusText { st ->
+            reply("☀ Daily summary (last 24 h)\n$lines\n\n$st")
+        }
+        if (!force) getSharedPreferences("store", MODE_PRIVATE).edit().putString("lastSummary", dayKey()).apply()
+    }
+
+    private fun dayKey() = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+
+    private fun sendBackupToTelegram() {
+        val a = app
+        val text = Backup.export(this)
+        Thread {
+            try {
+                Telegram.sendDocument(a.tgToken, a.tgChat, text.toByteArray(), Backup.fileName(),
+                    "Home CCTV settings backup. Send this file back to the bot to restore.", "application/json")
+            } catch (e: Exception) {
+                handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+            }
+        }.start()
+    }
+
+    private fun onBackupReceived(bytes: ByteArray) {
+        if (!Backup.restore(this, String(bytes))) {
+            reply("That file is not a Home CCTV backup.")
+            return
+        }
+        reply("✅ Settings restored. The app is restarting.")
+        ownNav = true
+        recreate()
+    }
+
+    // ================================================================ every minute: summary, hard disk, dim
+
+    private var lastHddCheck = System.currentTimeMillis()
+
+    private val minuteTick: Runnable = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val now = System.currentTimeMillis()
+            // daily Telegram summary (within 2 hours after the chosen time, once a day)
+            val sm = app.summaryMinutes()
+            if (app.summaryOn && app.telegramReady && sm != null) {
+                val c = java.util.Calendar.getInstance()
+                val n = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+                val sent = getSharedPreferences("store", MODE_PRIVATE).getString("lastSummary", "")
+                if (n >= sm && n < sm + 120 && sent != dayKey()) sendSummary(force = false)
+            }
+            // hard disk every 6 hours
+            if (now - lastHddCheck > 6 * 3600 * 1000L) {
+                lastHddCheck = now
+                checkHdd()
+            }
+            // dim the screen at night when nobody uses the remote for 5 minutes
+            if (app.dimNight && app.isNight(now) && now - lastInputAt > 5 * 60000L &&
+                !(Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode)) {
+                dimView?.visibility = View.VISIBLE
+            }
+            handler.postDelayed(this, 30000)
+        }
+    }
+
+    private fun undim() {
+        lastInputAt = System.currentTimeMillis()
+        dimView?.visibility = View.GONE
+    }
+
+    // ================================================================ frozen-stream watchdog
+
+    private val watchdogTick: Runnable = object : Runnable {
+        override fun run() {
+            if (!started) return
+            val now = System.currentTimeMillis()
+            for ((mp, w) in watches.entries.toList()) {
+                val t = try { if (mp.isPlaying) mp.time else -1L } catch (_: Exception) { -1L }
+                if (t < 0) continue
+                if (t != w.lastTime) {
+                    w.lastTime = t
+                    w.changedAt = now
+                } else if (now - w.changedAt > 20000) {
+                    // same frame for 20 seconds: reconnect this camera
+                    w.changedAt = now
+                    w.lastTime = -1
+                    try { w.restart() } catch (_: Exception) {}
+                }
+            }
+            handler.postDelayed(this, 10000)
+        }
+    }
+
+    // ================================================================ PTZ
+
+    private fun startPtzMode() {
+        ptzMode = true
+        resetZoom()
+        fullHint.text = "PTZ  ·  arrows = turn camera  ·  CH+ / CH− = zoom  ·  BACK = exit PTZ"
+    }
+
+    private fun stopPtzMode() {
+        ptzMode = false
+        val cam = current
+        if (cam >= 0) ptzSend(cam, 0, 0, 0)
+        fullHint.text = "◀ ▶ change camera   ·   hold OK = menu   ·   BACK = grid"
+    }
+
+    private var ptzErrorShown = false
+
+    private fun ptzSend(cam: Int, pan: Int, tilt: Int, zoom: Int) {
+        val ctl = CameraControl(profile, cam)
+        ptzExec.execute {
+            try {
+                ctl.ptz(pan, tilt, zoom)
+            } catch (e: Exception) {
+                handler.post {
+                    if (!ptzErrorShown) {
+                        ptzErrorShown = true
+                        showBanner("PTZ not available on this camera (${e.message})", 0xE6DC2626.toInt(), 5000)
+                    }
+                }
+            }
+        }
+    }
+
+    // ================================================================ camera picture & light
+
+    private fun showCameraSettings(cam: Int) {
+        val ctl = CameraControl(profile, cam)
+        if (profile.camIp(cam).isBlank()) {
+            toast("Camera IP unknown. Open Settings and press \"Load cameras and names from the NVR\".")
+            return
+        }
+        val items = listOf<Pair<String, () -> Unit>>(
+            "Day / night: Auto" to { camAction(cam) { ctl.setDayNight("auto"); "Day / night: Auto" } },
+            "Day / night: Always colour (day)" to { camAction(cam) { ctl.setDayNight("day"); "Always colour" } },
+            "Day / night: Always black & white (night)" to { camAction(cam) { ctl.setDayNight("night"); "Always black & white" } },
+            "Light: Smart (on with motion)" to { camAction(cam) { ctl.setLight("eventIntelligence"); "Light: smart" } },
+            "Light: White light (colour at night)" to { camAction(cam) { ctl.setLight("colorVuWhiteLight"); "Light: white" } },
+            "Light: Infrared" to { camAction(cam) { ctl.setLight("irLight"); "Light: infrared" } },
+            "Light: Off" to { camAction(cam) { ctl.setLight("close"); "Light: off" } },
+            "Brightness +" to { camAction(cam, again = true) { "Brightness " + ctl.changeColour("brightnessLevel", 10) } },
+            "Brightness −" to { camAction(cam, again = true) { "Brightness " + ctl.changeColour("brightnessLevel", -10) } },
+            "Contrast +" to { camAction(cam, again = true) { "Contrast " + ctl.changeColour("contrastLevel", 10) } },
+            "Contrast −" to { camAction(cam, again = true) { "Contrast " + ctl.changeColour("contrastLevel", -10) } },
+            "Colour +" to { camAction(cam, again = true) { "Colour " + ctl.changeColour("saturationLevel", 10) } },
+            "Colour −" to { camAction(cam, again = true) { "Colour " + ctl.changeColour("saturationLevel", -10) } }
+        )
+        dialogItems("Camera picture & light · ${camLabel(cam)}", items)
+    }
+
+    private fun camAction(cam: Int, again: Boolean = false, work: () -> String) {
+        Thread {
+            val msg = try { "✓ " + work() } catch (e: Exception) { "Not changed: ${e.message}" }
+            handler.post {
+                showBanner(msg, if (msg.startsWith("✓")) 0xE622C55E.toInt() else 0xE6DC2626.toInt(), 3500)
+                if (again && msg.startsWith("✓")) showCameraSettings(cam)
+            }
+        }.start()
+    }
+
+    // ================================================================ picture in picture
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (ownNav || !started || !app.pipOnLeave || Build.VERSION.SDK_INT < 26) return
+        if (!packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val cam = if (current >= 0) current else (st.mainOrFirst() ?: return)
+        closePanel()
+        if (current < 0) {
+            pipFromGrid = true
+            showFull(cam)
+        }
+        try {
+            enterPictureInPictureMode(
+                android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9)).build()
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        fullHint.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        banner.visibility = View.GONE
+        if (!isInPictureInPictureMode && pipFromGrid && started) {
+            pipFromGrid = false
+            backToGrid()
+        }
+    }
+
     private val alertEnd = Runnable {
         if (alertCam >= 0) {
             alertCam = -1
@@ -392,7 +699,7 @@ class MainActivity : Activity() {
         if (app.offlineAlert && gone.isNotEmpty()) {
             showBanner("⚠  Camera offline: " + gone.joinToString { camLabel(it) }, 0xE6DC2626.toInt(), 10000)
             gone.forEach { EventLog.add(this, profile.id, it, "Offline") }
-            if (app.telegramReady && (!app.tgNightOnly || app.isNight()))
+            if (app.telegramAllowed())
                 sendTelegramText("⚠ Camera offline: " + gone.joinToString { camLabel(it) } + " · ${profile.label}")
         }
     }
@@ -728,6 +1035,7 @@ class MainActivity : Activity() {
         }
         items.add("Snapshot" to { snapshot(cam) })
         items.add("Recordings" to { openPlayback(cam, -1L) })
+        items.add("Camera picture & light" to { showCameraSettings(cam) })
         items.add("Rename" to { rename(cam) })
         items.add("Hide" to { hideCam(cam) })
         dialogItems(camLabel(cam), items)
@@ -775,6 +1083,15 @@ class MainActivity : Activity() {
         val profiles = Store.profiles(this)
         if (profiles.size > 1) add("⇄", "Switch NVR (${profile.label})") { switchNvr(profiles) }
         if (app.pin.isNotEmpty()) add("■", "Lock now") { lockNow() }
+        add("◎", "Alert mode: ${app.armLabel}") {
+            val modes = listOf("auto", "away", "home")
+            val labels = listOf(
+                "Auto · follow the night schedule",
+                "Away · alerts all day (nobody home)",
+                "Home · alerts off"
+            ).mapIndexed { i, l -> (if (modes[i] == app.armMode) "✓  " else "     ") + l }
+            dialogItems("Alert mode", labels.mapIndexed { i, l -> l to { setArmMode(modes[i]) } })
+        }
         add("☾", "Night mode ${app.nightStart}–${app.nightEnd}" + (if (app.isNight()) "  (now ON)" else "") +
             (if (app.telegramReady) "  ·  Telegram ON" else "")) { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
@@ -884,6 +1201,11 @@ class MainActivity : Activity() {
                 val bad = hddList(api).filter { it.startsWith("⚠") }
                 if (bad.isNotEmpty()) handler.post {
                     showBanner("NVR hard disk problem:  " + bad.first().removePrefix("⚠").trim(), 0xE6DC2626.toInt(), 15000)
+                    val sp = getSharedPreferences("store", MODE_PRIVATE)
+                    if (app.telegramReady && sp.getString("lastHddAlert", "") != dayKey()) {
+                        sp.edit().putString("lastHddAlert", dayKey()).apply()
+                        sendTelegramText("🛑 NVR hard disk problem (${profile.label}):\n" + bad.joinToString("\n"))
+                    }
                 }
             } catch (_: Exception) {
             }
@@ -1136,11 +1458,15 @@ class MainActivity : Activity() {
             }
             play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
             gridPlayers.add(mp)
+            watches[mp] = Watch(-1, System.currentTimeMillis()) {
+                play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
+            }
         }
     }
 
     private fun stopGrid() {
         for (mp in gridPlayers) {
+            watches.remove(mp)
             mp.setEventListener(null)
             mp.stop()
             mp.detachViews()
@@ -1171,7 +1497,7 @@ class MainActivity : Activity() {
             when (ev.type) {
                 MediaPlayer.Event.Playing -> mp.volume = if (audioOn) 100 else 0
                 MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
-                    showBanner("No signal · ${camLabel(cam)} · dobara koshish…", 0xE6DC2626.toInt(), 4000)
+                    showBanner("No signal · ${camLabel(cam)} · retrying…", 0xE6DC2626.toInt(), 4000)
                     handler.postDelayed({
                         if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true)
                     }, 8000)
@@ -1181,11 +1507,14 @@ class MainActivity : Activity() {
         applyEnhance(fullVideo, app.enhance)
         play(mp, profile.liveUrl(cam, sub = false), audio = true)
         fullPlayer = mp
+        watches[mp] = Watch(-1, System.currentTimeMillis()) { play(mp, profile.liveUrl(cam, sub = false), audio = true) }
         fullView.requestFocus()
     }
 
     private fun stopFull() {
+        if (ptzMode) stopPtzMode()
         fullPlayer?.let {
+            watches.remove(it)
             it.setEventListener(null)
             it.stop()
             it.detachViews()
@@ -1212,6 +1541,8 @@ class MainActivity : Activity() {
             fullHint.text = "ZOOM  ·  arrows = move  ·  OK = zoom more  ·  BACK = exit zoom"
         })
         items.add("Snapshot" to { snapshot(cam) })
+        items.add("PTZ control (turn / zoom camera)" to { startPtzMode() })
+        items.add("Camera picture & light" to { showCameraSettings(cam) })
         items.add((if (audioOn) "Mute sound" else "Sound on") to {
             audioOn = !audioOn
             fullPlayer?.volume = if (audioOn) 100 else 0
@@ -1294,7 +1625,35 @@ class MainActivity : Activity() {
 
     // ================================================================ remote keys
 
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (dimView?.visibility == View.VISIBLE) { undim(); return true }
+        lastInputAt = System.currentTimeMillis()
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && dimView?.visibility == View.VISIBLE) {
+            undim()
+            return true
+        }
+        lastInputAt = System.currentTimeMillis()
+        // PTZ: hold an arrow to turn, release to stop
+        if (ptzMode && current >= 0) {
+            val dir = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> intArrayOf(-50, 0, 0)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> intArrayOf(50, 0, 0)
+                KeyEvent.KEYCODE_DPAD_UP -> intArrayOf(0, 50, 0)
+                KeyEvent.KEYCODE_DPAD_DOWN -> intArrayOf(0, -50, 0)
+                KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> intArrayOf(0, 0, 50)
+                KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> intArrayOf(0, 0, -50)
+                else -> null
+            }
+            if (dir != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) ptzSend(current, dir[0], dir[1], dir[2])
+                if (event.action == KeyEvent.ACTION_UP) ptzSend(current, 0, 0, 0)
+                return true
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && nightAuto) {
             // someone is watching: stay on this camera
             nightAuto = false
@@ -1348,6 +1707,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             menuPanel.visibility == View.VISIBLE -> closePanel()
+            current >= 0 && ptzMode -> stopPtzMode()
             current >= 0 && (zoomMode || zoom > 1f) -> {
                 resetZoom()
                 fullHint.text = "◀ ▶ change camera   ·   hold OK = menu   ·   BACK = grid"

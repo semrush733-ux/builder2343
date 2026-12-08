@@ -2,4 +2,5 @@
 <paths>
     <external-files-path name="pics" path="Pictures/" />
     <files-path name="files" path="." />
+    <external-files-path name="ext" path="." />
 </paths>

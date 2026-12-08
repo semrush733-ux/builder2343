@@ -71,6 +71,9 @@
             android:layout_marginTop="14dp"
             android:text="⟳  Load cameras and names from the NVR" />
 
+        <TextView style="@style/Label" android:text="Camera password (only if different from the NVR password; used for picture &amp; light control)" />
+        <EditText android:id="@+id/camPass" style="@style/Field" android:inputType="textPassword" />
+
         <TextView style="@style/Label" android:text="Camera names (one per line, starting with D1)" />
         <EditText
             android:id="@+id/names"
@@ -218,11 +221,90 @@
         </LinearLayout>
 
         <CheckBox
+            android:id="@+id/summaryOn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Daily summary on Telegram"
+            android:textColor="@color/text" />
+
+        <TextView style="@style/Label" android:text="Daily summary time (HH:MM)" />
+        <EditText android:id="@+id/summaryTime" style="@style/Field" android:inputType="time" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Bot commands from your phone: /snap, /snap 3, /status, /events, /away, /home, /auto, /summary, /backup, /help"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <CheckBox
             android:id="@+id/tgNightOnly"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Send to Telegram only during night hours"
             android:textColor="@color/text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="Screen"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <CheckBox
+            android:id="@+id/dimNight"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Dim the screen at night after 5 min without using the remote (alerts still wake it)"
+            android:textColor="@color/text" />
+
+        <CheckBox
+            android:id="@+id/pipOnLeave"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Keep a small camera window when you open another app (picture in picture)"
+            android:textColor="@color/text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="Backup"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Saves all NVRs, layouts, presets and Telegram settings. To restore on another TV: choose the file, or send the backup file to your Telegram bot."
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/backupExport"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Save backup" />
+
+            <Button
+                android:id="@+id/backupImport"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:text="Restore backup" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/save"

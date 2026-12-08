@@ -13,6 +13,12 @@ class SettingsActivity : Activity() {
     private lateinit var profiles: MutableList<NvrProfile>
     private var active = 0
     private var pendingChannels: MutableList<Int>? = null
+    private var pendingIps: MutableList<String>? = null
+    private lateinit var camPass: EditText
+    private lateinit var summaryOn: CheckBox
+    private lateinit var summaryTime: EditText
+    private lateinit var dimNight: CheckBox
+    private lateinit var pipOnLeave: CheckBox
     private val dlg = android.R.style.Theme_DeviceDefault_Dialog_Alert
 
     private lateinit var profileBtn: Button
@@ -63,6 +69,11 @@ class SettingsActivity : Activity() {
         tgToken = findViewById(R.id.tgToken)
         tgChat = findViewById(R.id.tgChat)
         tgNightOnly = findViewById(R.id.tgNightOnly)
+        camPass = findViewById(R.id.camPass)
+        summaryOn = findViewById(R.id.summaryOn)
+        summaryTime = findViewById(R.id.summaryTime)
+        dimNight = findViewById(R.id.dimNight)
+        pipOnLeave = findViewById(R.id.pipOnLeave)
 
         profiles = Store.profiles(this)
         active = Store.activeIndex(this).coerceIn(0, profiles.size - 1)
@@ -82,6 +93,12 @@ class SettingsActivity : Activity() {
         tgToken.setText(a.tgToken)
         tgChat.setText(a.tgChat)
         tgNightOnly.isChecked = a.tgNightOnly
+        summaryOn.isChecked = a.summaryOn
+        summaryTime.setText(a.summaryTime)
+        dimNight.isChecked = a.dimNight
+        pipOnLeave.isChecked = a.pipOnLeave
+        findViewById<Button>(R.id.backupExport).setOnClickListener { exportBackup() }
+        findViewById<Button>(R.id.backupImport).setOnClickListener { importBackup() }
         findViewById<Button>(R.id.tgFind).setOnClickListener { findChatId() }
         findViewById<Button>(R.id.tgTest).setOnClickListener { sendTest() }
 
@@ -103,7 +120,9 @@ class SettingsActivity : Activity() {
         user.setText(p.user)
         pass.setText(p.pass)
         names.setText(p.names.joinToString("\n"))
+        camPass.setText(p.camPass)
         pendingChannels = null
+        pendingIps = null
     }
 
     /** Profile from the fields (no validation). */
@@ -119,7 +138,9 @@ class SettingsActivity : Activity() {
             user = user.text.toString().trim(),
             pass = pass.text.toString(),
             names = list,
-            channels = (pendingChannels ?: old.channels).toMutableList()
+            channels = (pendingChannels ?: old.channels).toMutableList(),
+            camIps = (pendingIps ?: old.camIps).toMutableList(),
+            camPass = camPass.text.toString()
         )
         p.normalize()
         return p
@@ -173,6 +194,7 @@ class SettingsActivity : Activity() {
                     else {
                         names.setText(ch.joinToString("\n") { it.name })
                         pendingChannels = ch.map { it.id }.toMutableList()
+                        pendingIps = ch.map { it.ip }.toMutableList()
                         toast("Found ${ch.size} cameras. Press Save.")
                     }
                 }
@@ -185,6 +207,66 @@ class SettingsActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    private fun exportBackup() {
+        try {
+            val f = Backup.saveFile(this)
+            AlertDialog.Builder(this, dlg)
+                .setTitle("Backup saved")
+                .setMessage("Saved as ${f.name} (also in Downloads on Android 10+).")
+                .setPositiveButton("Share / send") { _, _ ->
+                    try {
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+                        startActivity(android.content.Intent.createChooser(
+                            android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json")
+                                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Send backup"))
+                    } catch (_: Exception) {
+                        toast("No sharing app on this device. Use /backup in Telegram instead.")
+                    }
+                }
+                .setNegativeButton("OK", null)
+                .show()
+        } catch (e: Exception) {
+            toast("Backup failed: ${e.message}")
+        }
+    }
+
+    private fun importBackup() {
+        val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+            .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+        try {
+            startActivityForResult(pick, 42)
+        } catch (_: Exception) {
+            // TVs often have no file picker: use the newest backup this app saved
+            val f = Backup.latestLocal(this)
+            if (f == null) toast("No file picker on this TV. Send the backup file to your Telegram bot to restore.")
+            else confirmRestore(f.readText(), f.name)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 42 || resultCode != RESULT_OK) return
+        val uri = data?.data ?: return
+        val text = try { contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } } catch (_: Exception) { null }
+        if (text == null) toast("Could not read that file") else confirmRestore(text, uri.lastPathSegment ?: "backup")
+    }
+
+    private fun confirmRestore(text: String, name: String) {
+        AlertDialog.Builder(this, dlg)
+            .setTitle("Restore $name?")
+            .setMessage("All current settings will be replaced.")
+            .setPositiveButton("Restore") { _, _ ->
+                if (Backup.restore(this, text)) {
+                    toast("Settings restored")
+                    finish()
+                } else toast("That file is not a Home CCTV backup")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun findChatId() {
@@ -234,6 +316,11 @@ class SettingsActivity : Activity() {
             toast("Night hours must look like 23:00 and 06:00")
             return
         }
+        val sumT = summaryTime.text.toString().trim()
+        if (!oldApp.validTime(sumT)) {
+            toast("Summary time must look like 08:00")
+            return
+        }
         if (tgOn.isChecked && (tgToken.text.isBlank() || tgChat.text.isBlank())) {
             toast("For Telegram alerts, enter the bot token and chat ID (or untick Telegram)")
             return
@@ -255,7 +342,11 @@ class SettingsActivity : Activity() {
                 tgOn = tgOn.isChecked,
                 tgToken = tgToken.text.toString().trim(),
                 tgChat = tgChat.text.toString().trim(),
-                tgNightOnly = tgNightOnly.isChecked
+                tgNightOnly = tgNightOnly.isChecked,
+                summaryOn = summaryOn.isChecked,
+                summaryTime = sumT,
+                dimNight = dimNight.isChecked,
+                pipOnLeave = pipOnLeave.isChecked
             )
         )
         toast("Saved")

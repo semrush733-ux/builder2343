@@ -18,8 +18,19 @@ data class NvrProfile(
     var user: String,
     var pass: String,
     var names: MutableList<String>,
-    var channels: MutableList<Int>
+    var channels: MutableList<Int>,
+    var camIps: MutableList<String> = mutableListOf(),  // camera IPs (for day/night + light control)
+    var camPass: String = ""                             // camera password if different from the NVR
 ) {
+    fun camIp(i: Int): String = camIps.getOrNull(i) ?: ""
+
+    /** Same login, pointed at the camera itself (for image / light settings). */
+    fun cameraProfile(i: Int): NvrProfile? {
+        val ip = camIp(i)
+        if (ip.isBlank()) return null
+        return NvrProfile(id, label, ip, 554, 80, user, camPass.ifBlank { pass }, names, channels)
+    }
+
     val isSet: Boolean
         get() = ip.isNotBlank() && user.isNotBlank() && pass.isNotBlank() && names.isNotEmpty()
 
@@ -46,6 +57,7 @@ data class NvrProfile(
         .put("rtspPort", rtspPort).put("httpPort", httpPort)
         .put("user", user).put("pass", pass)
         .put("names", JSONArray(names)).put("channels", JSONArray(channels))
+        .put("camIps", JSONArray(camIps)).put("camPass", camPass)
 
     companion object {
         val DEFAULT_NAMES = listOf("Camera 03", "Cam 1", "Camera 01", "Camera 02", "Camera 01", "Camera 01", "Camera 01")
@@ -53,6 +65,7 @@ data class NvrProfile(
         fun fromJson(o: JSONObject): NvrProfile {
             val n = o.optJSONArray("names") ?: JSONArray()
             val c = o.optJSONArray("channels") ?: JSONArray()
+            val ci = o.optJSONArray("camIps") ?: JSONArray()
             val p = NvrProfile(
                 id = o.optString("id", "p" + System.currentTimeMillis()),
                 label = o.optString("label", "NVR"),
@@ -62,14 +75,16 @@ data class NvrProfile(
                 user = o.optString("user", "admin"),
                 pass = o.optString("pass", ""),
                 names = (0 until n.length()).map { n.optString(it) }.toMutableList(),
-                channels = (0 until c.length()).map { c.optInt(it) }.toMutableList()
+                channels = (0 until c.length()).map { c.optInt(it) }.toMutableList(),
+                camIps = (0 until ci.length()).map { ci.optString(it) }.toMutableList(),
+                camPass = o.optString("camPass", "")
             )
             p.normalize()
             return p
         }
 
         fun blank() = NvrProfile(
-            "p" + System.currentTimeMillis(), "Naya NVR", "", 554, 80, "admin", "",
+            "p" + System.currentTimeMillis(), "New NVR", "", 554, 80, "admin", "",
             mutableListOf(), mutableListOf()
         )
     }
@@ -91,8 +106,22 @@ data class AppSettings(
     var nightStart: String = "23:00",
     var nightEnd: String = "06:00",
     var nightAlarm: Boolean = true, // alarm sound on the TV at night
-    var nightFull: Boolean = true   // camera goes full screen at night
+    var nightFull: Boolean = true,  // camera goes full screen at night
+    var armMode: String = "auto",   // auto = follow night schedule, away = alerts all day, home = no alerts
+    var summaryOn: Boolean = true,  // daily Telegram summary
+    var summaryTime: String = "08:00",
+    var dimNight: Boolean = false,  // dim the screen at night after 5 min without remote use
+    var pipOnLeave: Boolean = true  // keep a small camera view when leaving the app (picture in picture)
 ) {
+    fun telegramAllowed(now: Long = System.currentTimeMillis()) =
+        telegramReady && armMode != "home" && (armMode == "away" || !tgNightOnly || isNight(now))
+
+    fun alarmAllowed(now: Long = System.currentTimeMillis()) = armMode != "home" && isNight(now)
+
+    fun summaryMinutes(): Int? = mins(summaryTime)
+
+    val armLabel get() = when (armMode) { "away" -> "Away (alerts all day)"; "home" -> "Home (alerts off)"; else -> "Auto (night schedule)" }
+
     private fun mins(t: String): Int? {
         val p = t.trim().split(":")
         val h = p.getOrNull(0)?.toIntOrNull() ?: return null
@@ -123,6 +152,11 @@ object Store {
             try {
                 val arr = JSONArray(raw)
                 val l = (0 until arr.length()).map { NvrProfile.fromJson(arr.getJSONObject(it)) }.toMutableList()
+                // the home NVR's camera IPs, known from the first setup
+                l.forEach {
+                    if (it.id == "home" && it.camIps.isEmpty() && it.ip == "192.168.1.16")
+                        it.camIps = mutableListOf("192.168.1.47", "192.168.1.46", "192.168.1.64", "192.168.1.48", "192.168.1.2", "192.168.1.3", "192.168.1.4")
+                }
                 if (l.isNotEmpty()) return l
             } catch (_: Exception) {
             }
@@ -138,7 +172,8 @@ object Store {
             old.getInt("port", 554), 80,
             old.getString("user", "admin") ?: "",
             old.getString("pass", "") ?: "",
-            names, names.indices.map { it + 1 }.toMutableList()
+            names, names.indices.map { it + 1 }.toMutableList(),
+            mutableListOf("192.168.1.47", "192.168.1.46", "192.168.1.64", "192.168.1.48", "192.168.1.2", "192.168.1.3", "192.168.1.4")
         )
         val l = mutableListOf(p)
         saveProfiles(c, l)
@@ -188,7 +223,12 @@ object Store {
             nightStart = sp.getString("nightStart", "23:00") ?: "23:00",
             nightEnd = sp.getString("nightEnd", "06:00") ?: "06:00",
             nightAlarm = sp.getBoolean("nightAlarm", true),
-            nightFull = sp.getBoolean("nightFull", true)
+            nightFull = sp.getBoolean("nightFull", true),
+            armMode = sp.getString("armMode", "auto") ?: "auto",
+            summaryOn = sp.getBoolean("summaryOn", true),
+            summaryTime = sp.getString("summaryTime", "08:00") ?: "08:00",
+            dimNight = sp.getBoolean("dimNight", false),
+            pipOnLeave = sp.getBoolean("pipOnLeave", true)
         )
     }
 
@@ -210,6 +250,11 @@ object Store {
             .putString("nightEnd", a.nightEnd)
             .putBoolean("nightAlarm", a.nightAlarm)
             .putBoolean("nightFull", a.nightFull)
+            .putString("armMode", a.armMode)
+            .putBoolean("summaryOn", a.summaryOn)
+            .putString("summaryTime", a.summaryTime)
+            .putBoolean("dimNight", a.dimNight)
+            .putBoolean("pipOnLeave", a.pipOnLeave)
             .apply()
     }
 }

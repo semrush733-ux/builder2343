@@ -39,6 +39,18 @@ class PlaybackActivity : Activity() {
     private lateinit var timeline: TimelineView
     private lateinit var speedBtn: TextView
     private var timelineCam = -1
+
+    // ---- 4 cameras together
+    private var syncCams: List<Int> = emptyList()      // extra cameras played at the same time
+    private val extraPlayers = ArrayList<MediaPlayer>()
+    private lateinit var extraVideos: List<VLCVideoLayout>
+    private lateinit var row2: View
+
+    // ---- clip recording
+    private var recording = false
+    private var recFile: java.io.File? = null
+    private var recStart = 0L
+    private lateinit var recBtn: TextView
     private val handler = Handler(Looper.getMainLooper())
     private val dlg = android.R.style.Theme_DeviceDefault_Dialog_Alert
     private val fmt = SimpleDateFormat("EEE dd MMM yyyy   HH:mm:ss", Locale.US)
@@ -53,6 +65,10 @@ class PlaybackActivity : Activity() {
         status = findViewById(R.id.status)
         timeline = findViewById(R.id.timeline)
         speedBtn = findViewById(R.id.bSpeed)
+        recBtn = findViewById(R.id.bRec)
+        extraVideos = listOf(findViewById(R.id.video2), findViewById(R.id.video3), findViewById(R.id.video4))
+        row2 = findViewById(R.id.row2)
+        recBtn.setOnClickListener { if (recording) stopClip() else startClip() }
         timeline.onSeek = { t -> seekTarget = null; playAt(t) }
         profile = Store.active(this)
         cam = intent.getIntExtra("cam", -1)
@@ -84,6 +100,7 @@ class PlaybackActivity : Activity() {
     override fun onStop() {
         super.onStop()
         handler.removeCallbacksAndMessages(null)
+        if (recording) recording = false
         if (player != null) pendingMs = currentMs()
         stopPlayer()
         libVlc?.release()
@@ -97,12 +114,46 @@ class PlaybackActivity : Activity() {
     }
 
     private fun pickCamera() {
-        val labels = profile.names.mapIndexed { i, n -> "D${i + 1} · $n" }.toTypedArray()
+        val labels = profile.names.mapIndexed { i, n -> "D${i + 1} · $n" }.toMutableList()
+        labels.add("▦  4 cameras together (same time)")
         AlertDialog.Builder(this, dlg)
             .setTitle("Recordings of which camera?")
-            .setItems(labels) { _, w -> cam = w; pickDay() }
+            .setItems(labels.toTypedArray()) { _, w ->
+                if (w < profile.names.size) {
+                    cam = w
+                    syncCams = emptyList()
+                    applyMultiLayout()
+                    pickDay()
+                } else pickSyncCams()
+            }
             .setOnCancelListener { finishIfNothing() }
             .show()
+    }
+
+    private fun pickSyncCams() {
+        val labels = profile.names.mapIndexed { i, n -> "D${i + 1} · $n" }.toTypedArray()
+        val checked = BooleanArray(labels.size) { it < 4 }
+        AlertDialog.Builder(this, dlg)
+            .setTitle("Choose up to 4 cameras")
+            .setMultiChoiceItems(labels, checked) { _, w, on -> checked[w] = on }
+            .setPositiveButton("OK") { _, _ ->
+                val chosen = checked.indices.filter { checked[it] }.take(4)
+                if (chosen.isEmpty()) { finishIfNothing(); return@setPositiveButton }
+                cam = chosen[0]
+                syncCams = chosen.drop(1)
+                applyMultiLayout()
+                pickDay()
+            }
+            .setOnCancelListener { finishIfNothing() }
+            .show()
+    }
+
+    /** One big video, or a 2×2 grid when several cameras play together. */
+    private fun applyMultiLayout() {
+        val multi = syncCams.isNotEmpty()
+        row2.visibility = if (multi && syncCams.size >= 2) View.VISIBLE else View.GONE
+        extraVideos.forEachIndexed { i, v -> v.visibility = if (i < syncCams.size) View.VISIBLE else View.GONE }
+        recBtn.visibility = if (multi) View.GONE else View.VISIBLE
     }
 
     private fun pickDay() {
@@ -269,10 +320,12 @@ class PlaybackActivity : Activity() {
         val vlc = libVlc ?: return
         if (cam !in profile.names.indices) return
         stopPlayer()
+        applyMultiLayout()
         val now = System.currentTimeMillis()
         baseMs = if (ms > now - 30000) now - 60000 else ms
         paused = false
-        title.text = "Recording  ·  D${cam + 1} ${profile.names[cam]}"
+        title.text = if (syncCams.isEmpty()) "Recording  ·  D${cam + 1} ${profile.names[cam]}"
+        else "Recording  ·  " + (listOf(cam) + syncCams).joinToString("  ·  ") { "D${it + 1} ${profile.names[it]}" }
         status.text = "Loading recording…"
         status.visibility = View.VISIBLE
         val mp = MediaPlayer(vlc)
@@ -294,16 +347,45 @@ class PlaybackActivity : Activity() {
         m.setHWDecoderEnabled(true, false)
         m.addOption(":network-caching=1000")
         m.addOption(":rtsp-tcp")
+        val rf = recFile
+        if (recording && rf != null) {
+            // show the video and write it to the clip file at the same time
+            m.addOption(":sout=#duplicate{dst=display,dst=std{access=file,mux=mp4,dst='${rf.absolutePath}'}}")
+            m.addOption(":sout-keep")
+        }
         mp.media = m
         m.release()
         mp.play()
         player = mp
+        // the other cameras start at the same time
+        syncCams.forEachIndexed { i, c ->
+            val x = MediaPlayer(vlc)
+            x.attachViews(extraVideos[i], null, false, true)
+            x.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+            x.setEventListener { e -> if (e.type == MediaPlayer.Event.Playing && speed != 1f) x.rate = speed }
+            val em = Media(vlc, Uri.parse(profile.playbackUrl(c, baseMs)))
+            em.setHWDecoderEnabled(true, false)
+            em.addOption(":network-caching=1000")
+            em.addOption(":rtsp-tcp")
+            em.addOption(":no-audio")
+            x.media = em
+            em.release()
+            x.play()
+            extraPlayers.add(x)
+        }
         loadTimeline(baseMs)
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
 
     private fun stopPlayer() {
+        for (x in extraPlayers) {
+            x.setEventListener(null)
+            x.stop()
+            x.detachViews()
+            x.release()
+        }
+        extraPlayers.clear()
         player?.let {
             it.setEventListener(null)
             it.stop()
@@ -324,6 +406,11 @@ class PlaybackActivity : Activity() {
             timeLabel.text = if (target != null) "→ " + fmt.format(Date(target))
             else fmt.format(Date(currentMs())) + (if (paused) "   ⏸" else "") + (if (speed != 1f) "   ${speed.toInt()}x" else "")
             timeline.position = target ?: currentMs()
+            if (recording) {
+                val sec = (System.currentTimeMillis() - recStart) / 1000
+                recBtn.text = "■ Stop  %d:%02d".format(sec / 60, sec % 60)
+                if (sec >= 180) stopClip()
+            }
             handler.postDelayed(this, 500)
         }
     }
@@ -368,7 +455,91 @@ class PlaybackActivity : Activity() {
     private fun cycleSpeed() {
         speed = when (speed) { 1f -> 2f; 2f -> 4f; 4f -> 8f; else -> 1f }
         player?.rate = speed
+        extraPlayers.forEach { it.rate = speed }
         speedBtn.text = "Speed ${speed.toInt()}x"
+    }
+
+    // ---------------------------------------------------------------- save a clip
+
+    private fun startClip() {
+        if (player == null || syncCams.isNotEmpty()) return
+        val dir = java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MOVIES) ?: filesDir, "clips")
+        dir.mkdirs()
+        val name = "HomeCCTV_D${cam + 1}_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(currentMs())) + ".mp4"
+        recFile = java.io.File(dir, name)
+        recording = true
+        recStart = System.currentTimeMillis()
+        recBtn.text = "■ Stop  0:00"
+        playAt(currentMs())          // restart here with recording on
+    }
+
+    private fun stopClip() {
+        if (!recording) return
+        recording = false
+        recBtn.text = "● Save clip"
+        playAt(currentMs())          // restart without recording: closes the file
+        val f = recFile ?: return
+        handler.postDelayed({ clipDone(f) }, 1500)
+    }
+
+    private fun clipDone(f: java.io.File) {
+        if (!f.exists() || f.length() < 10000) {
+            AlertDialog.Builder(this, dlg)
+                .setTitle("Clip not saved")
+                .setMessage("This TV could not write the video file. Try a shorter clip, or use Snapshot on the live view.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        // copy to the gallery (Movies/HomeCCTV) on Android 10+
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            try {
+                val v = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.Video.Media.DISPLAY_NAME, f.name)
+                    put(android.provider.MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                    put(android.provider.MediaStore.Video.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_MOVIES + "/HomeCCTV")
+                }
+                contentResolver.insert(android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v)?.let { u ->
+                    contentResolver.openOutputStream(u)?.use { out -> f.inputStream().use { it.copyTo(out) } }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        val mb = "%.1f".format(f.length() / 1048576.0)
+        val a = Store.app(this)
+        val b = AlertDialog.Builder(this, dlg)
+            .setTitle("Clip saved ($mb MB)")
+            .setMessage("${f.name}\nAlso in Gallery › Movies › HomeCCTV.")
+            .setPositiveButton("Share / WhatsApp") { _, _ ->
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f)
+                    startActivity(android.content.Intent.createChooser(
+                        android.content.Intent(android.content.Intent.ACTION_SEND).setType("video/mp4")
+                            .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Send clip"))
+                } catch (_: Exception) {
+                    status.text = "No sharing app on this device"
+                    status.visibility = View.VISIBLE
+                }
+            }
+            .setNegativeButton("OK", null)
+        if (a.telegramReady) b.setNeutralButton("Send to Telegram") { _, _ ->
+            status.text = "Sending clip to Telegram…"
+            status.visibility = View.VISIBLE
+            Thread {
+                val err = try {
+                    if (f.length() > 49L * 1048576) throw java.io.IOException("clip is bigger than Telegram's 50 MB limit")
+                    Telegram.sendDocument(a.tgToken, a.tgChat, f.readBytes(), f.name,
+                        "🎬 ${profile.names.getOrNull(cam) ?: ""} · ${f.name}", "video/mp4")
+                    null
+                } catch (e: Exception) { e.message ?: "error" }
+                runOnUiThread {
+                    status.text = if (err == null) "Clip sent to Telegram" else "Telegram error: $err"
+                    status.visibility = View.VISIBLE
+                    handler.postDelayed({ if (player != null) status.visibility = View.GONE }, 4000)
+                }
+            }.start()
+        }
+        b.show()
     }
 
     private val doSeek = Runnable {
@@ -389,7 +560,7 @@ class PlaybackActivity : Activity() {
 
     private fun togglePause() {
         val p = player ?: return
-        if (paused) p.play() else p.pause()
+        if (paused) { p.play(); extraPlayers.forEach { it.play() } } else { p.pause(); extraPlayers.forEach { it.pause() } }
         paused = !paused
     }
 
