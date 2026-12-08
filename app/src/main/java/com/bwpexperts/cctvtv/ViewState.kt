@@ -19,7 +19,7 @@ class ViewState(
     val slots: MutableList<Int> = mutableListOf() // camera per box (-1 = empty)
 ) {
     /** Box layouts like the NVR's own screen split. */
-    fun setSplit(n: Int) {
+    fun applySplit(n: Int) {
         split = n
         if (n <= 0) return
         val vis = visible()
@@ -113,7 +113,7 @@ class ViewState(
             val st = ViewState(order, hidden, main, o?.optBoolean("focus", false) ?: false)
             st.slots.addAll(ints(o?.optString("slots")).map { if (it in valid) it else -1 })
             val sp = o?.optInt("split", 0) ?: 0
-            if (sp in listOf(1, 4, 6, 8, 9, 16)) st.setSplit(sp)
+            if (sp in listOf(1, 4, 6, 8, 9, 16)) st.applySplit(sp)
             return st
         }
 

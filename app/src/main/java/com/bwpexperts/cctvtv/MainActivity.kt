@@ -738,7 +738,7 @@ class MainActivity : Activity() {
             .setTitle("Screen layout")
             .setItems(labels) { _, w ->
                 val (_, n, f) = opts[w]
-                if (n == 0) { st.split = 0; st.focus = f } else st.setSplit(n)
+                if (n == 0) { st.split = 0; st.focus = f } else st.applySplit(n)
                 st.save(this, profile.id)
                 rebuild()
                 if (n > 0) toast("Box par OK = full screen · OK daba kar rakhein = box mein camera badlein")
