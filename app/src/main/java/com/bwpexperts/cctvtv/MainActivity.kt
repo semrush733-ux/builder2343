@@ -545,7 +545,7 @@ class MainActivity : Activity() {
 
         gridView.addView(tile)
         // the big tile gets the HD main stream, small tiles the light sub stream
-        camTiles.add(Tile(cam, tile, tile.findViewById(R.id.video), sub = !big, slot = slot))
+        camTiles.add(Tile(cam, tile, tile.findViewById(R.id.video), sub = !(big && app.bigHd), slot = slot))
         applyBadges(camTiles.last())
     }
 
@@ -685,8 +685,14 @@ class MainActivity : Activity() {
         add("◑", "Picture enhance: " + (if (app.enhance) "ON" else "OFF")) {
             app.enhance = !app.enhance
             Store.saveApp(this, app)
-            toast(if (app.enhance) "Picture enhance ON: tasveer zyada saaf aur rang tez (bare box aur full screen)" else "Picture enhance OFF")
+            toast(if (app.enhance) "Picture enhance ON: contrast aur rang tez (sab boxes + full screen)" else "Picture enhance OFF")
             if (current >= 0) showFull(current) else rebuild()
+        }
+        add("▣", "Bara box quality: " + (if (app.bigHd) "HD" else "Normal (halki, tez)")) {
+            app.bigHd = !app.bigHd
+            Store.saveApp(this, app)
+            toast(if (app.bigHd) "Bara box HD stream par" else "Bara box halki stream par: atkega nahi, tasveer thodi kam saaf")
+            rebuild()
         }
         add("HD", "Sab boxes HD quality: " + (if (app.hdGrid) "ON" else "OFF")) {
             app.hdGrid = !app.hdGrid
@@ -984,32 +990,47 @@ class MainActivity : Activity() {
 
     // ================================================================ playback
 
-    private fun play(mp: MediaPlayer, url: String, audio: Boolean, enhance: Boolean = false) {
+    private fun play(mp: MediaPlayer, url: String, audio: Boolean, hd: Boolean = true) {
         val vlc = libVlc ?: return
         val media = Media(vlc, Uri.parse(url))
         media.setHWDecoderEnabled(true, false)
-        media.addOption(":network-caching=400")
+        // a bigger buffer for HD streams stops the stutter; frames are not dropped for clock jitter
+        media.addOption(":network-caching=" + (if (hd) 1200 else 700))
+        media.addOption(":clock-jitter=0")
+        media.addOption(":clock-synchro=0")
         media.addOption(":rtsp-tcp")
         if (!audio) media.addOption(":no-audio")
-        if (enhance) {
-            // clearer picture: a little sharper, more contrast and colour
-            media.addOption(":video-filter=adjust:sharpen")
-            media.addOption(":contrast=1.12")
-            media.addOption(":brightness=1.04")
-            media.addOption(":saturation=1.18")
-            media.addOption(":gamma=1.05")
-            media.addOption(":sharpen-sigma=0.45")
-        }
         mp.media = media
         media.release()
         mp.play()
+    }
+
+    /** Clearer picture on the graphics chip (no extra work for the video decoder). */
+    private fun applyEnhance(v: View, on: Boolean) {
+        if (!on) {
+            v.setLayerType(View.LAYER_TYPE_NONE, null)
+            return
+        }
+        val c = 1.18f                      // contrast
+        val t = (1f - c) * 128f + 6f       // keep mid grey, slightly brighter
+        val cm = android.graphics.ColorMatrix(floatArrayOf(
+            c, 0f, 0f, 0f, t,
+            0f, c, 0f, 0f, t,
+            0f, 0f, c, 0f, t,
+            0f, 0f, 0f, 1f, 0f
+        ))
+        val sat = android.graphics.ColorMatrix().apply { setSaturation(1.25f) }
+        cm.postConcat(sat)
+        val paint = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(cm) }
+        v.setLayerType(View.LAYER_TYPE_HARDWARE, paint)
     }
 
     private fun startGrid() {
         val vlc = libVlc ?: return
         fullView.visibility = View.GONE
         gridView.visibility = View.VISIBLE
-        for (t in camTiles) {
+        // the big (HD) box starts first so it gets the TV's hardware video decoder
+        for (t in camTiles.sortedBy { if (it.sub) 1 else 0 }) {
             val mp = MediaPlayer(vlc)
             // TextureView: videos stay inside their own tile (no overlapping layers)
             mp.attachViews(t.video, null, false, true)
@@ -1018,7 +1039,7 @@ class MainActivity : Activity() {
             // some cameras have the 2nd (sub) stream off or in a codec the TV can't play:
             // then use the main stream for that camera
             var useSub = t.sub && !app.hdGrid && t.cam !in subFailed
-            val enh = app.enhance && (!t.sub || app.hdGrid && camTiles.size <= 4)
+            applyEnhance(t.video, app.enhance)
             mp.setEventListener { ev ->
                 when (ev.type) {
                     MediaPlayer.Event.Playing -> {
@@ -1030,18 +1051,18 @@ class MainActivity : Activity() {
                             useSub = false
                             subFailed.add(t.cam)
                             status.text = "Connecting…"
-                            handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false, enhance = enh) }
+                            handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false, hd = !useSub) }
                         } else {
                             status.text = "No signal · dobara koshish…"
                             status.visibility = View.VISIBLE
                             handler.postDelayed({
-                                if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, enhance = enh)
+                                if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
                             }, 15000)
                         }
                     }
                 }
             }
-            play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, enhance = enh)
+            play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
             gridPlayers.add(mp)
         }
     }
@@ -1080,12 +1101,13 @@ class MainActivity : Activity() {
                 MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
                     showBanner("No signal · ${camLabel(cam)} · dobara koshish…", 0xE6DC2626.toInt(), 4000)
                     handler.postDelayed({
-                        if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true, enhance = app.enhance)
+                        if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true)
                     }, 8000)
                 }
             }
         }
-        play(mp, profile.liveUrl(cam, sub = false), audio = true, enhance = app.enhance)
+        applyEnhance(fullVideo, app.enhance)
+        play(mp, profile.liveUrl(cam, sub = false), audio = true)
         fullPlayer = mp
         fullView.requestFocus()
     }

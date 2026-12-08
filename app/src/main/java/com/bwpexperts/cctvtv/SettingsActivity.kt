@@ -180,6 +180,7 @@ class SettingsActivity : Activity() {
             this, AppSettings(
                 hdGrid = oldApp.hdGrid,
                 enhance = oldApp.enhance,
+                bigHd = oldApp.bigHd,
                 pin = pinText,
                 tourSec = tourSec.text.toString().trim().toIntOrNull() ?: 15,
                 motionFocus = motionFocus.isChecked,

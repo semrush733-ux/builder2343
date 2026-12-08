@@ -82,7 +82,8 @@ data class AppSettings(
     var offlineAlert: Boolean = true,
     var autoStart: Boolean = false,
     var hdGrid: Boolean = false,   // main (HD) stream in every box
-    var enhance: Boolean = true    // sharpen + colour boost on big / full screen video
+    var enhance: Boolean = true,   // contrast + colour boost (GPU)
+    var bigHd: Boolean = true      // big box uses the HD main stream
 )
 
 object Store {
@@ -150,7 +151,8 @@ object Store {
             offlineAlert = sp.getBoolean("offlineAlert", true),
             autoStart = sp.getBoolean("autoStart", oldAuto),
             hdGrid = sp.getBoolean("hdGrid", false),
-            enhance = sp.getBoolean("enhance", true)
+            enhance = sp.getBoolean("enhance", true),
+            bigHd = sp.getBoolean("bigHd", true)
         )
     }
 
@@ -163,6 +165,7 @@ object Store {
             .putBoolean("autoStart", a.autoStart)
             .putBoolean("hdGrid", a.hdGrid)
             .putBoolean("enhance", a.enhance)
+            .putBoolean("bigHd", a.bigHd)
             .apply()
     }
 }
