@@ -1,38 +1,57 @@
 package com.bwpexperts.cctvtv
 
+import okhttp3.Dns
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import java.net.Inet4Address
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 
 /** Sends alerts to the user's own Telegram bot. Call from a background thread. */
 object Telegram {
 
-    private fun api(token: String, method: String) = URL("https://api.telegram.org/bot$token/$method")
-
-    private fun readAll(c: HttpURLConnection): String {
-        val code = c.responseCode
-        val s = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.readText() ?: ""
-        c.disconnect()
-        if (code !in 200..299) {
-            val msg = try { JSONObject(s).optString("description") } catch (_: Exception) { "" }
-            throw IOException(if (msg.isNotBlank()) msg else "HTTP $code")
+    /**
+     * Many home connections have no working IPv6. Android tried Telegram's IPv6 address first
+     * and timed out, so normal IPv4 addresses go first and IPv6 is only a fallback.
+     */
+    private val ipv4First = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val all = InetAddress.getAllByName(hostname).toList()
+            return all.filterIsInstance<Inet4Address>() + all.filter { it !is Inet4Address }
         }
-        return s
+    }
+
+    private val client = OkHttpClient.Builder()
+        .dns(ipv4First)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(40, TimeUnit.SECONDS)
+        .writeTimeout(120, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
+
+    private fun url(token: String, method: String) = "https://api.telegram.org/bot$token/$method"
+
+    private fun call(req: Request): String {
+        client.newCall(req).execute().use { r ->
+            val s = r.body?.string() ?: ""
+            if (!r.isSuccessful) {
+                val msg = try { JSONObject(s).optString("description") } catch (_: Exception) { "" }
+                throw IOException(if (msg.isNotBlank()) msg else "HTTP ${r.code}")
+            }
+            return s
+        }
     }
 
     fun sendMessage(token: String, chat: String, text: String) {
-        val c = api(token, "sendMessage").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.connectTimeout = 10000
-        c.readTimeout = 15000
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
-        val body = "chat_id=" + URLEncoder.encode(chat, "UTF-8") + "&text=" + URLEncoder.encode(text, "UTF-8")
-        c.outputStream.use { it.write(body.toByteArray()) }
-        readAll(c)
+        val body = FormBody.Builder().add("chat_id", chat).add("text", text).build()
+        call(Request.Builder().url(url(token, "sendMessage")).post(body).build())
     }
 
     /** Photo with caption; falls back to a text message when there is no picture. */
@@ -41,80 +60,43 @@ object Telegram {
             sendMessage(token, chat, caption)
             return
         }
-        val boundary = "----HomeCCTV" + System.currentTimeMillis()
-        val out = ByteArrayOutputStream()
-        fun field(name: String, value: String) {
-            out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
-        }
-        field("chat_id", chat)
-        field("caption", caption)
-        out.write("--$boundary\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"snapshot.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".toByteArray())
-        out.write(jpeg)
-        out.write("\r\n--$boundary--\r\n".toByteArray())
-        val bytes = out.toByteArray()
-
-        val c = api(token, "sendPhoto").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.connectTimeout = 10000
-        c.readTimeout = 30000
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-        c.setFixedLengthStreamingMode(bytes.size)
-        c.outputStream.use { it.write(bytes) }
-        readAll(c)
-    }
-
-    /** Long-polls new messages for the bot (waits up to [timeoutSec]). */
-    fun getUpdates(token: String, offset: Long, timeoutSec: Int): org.json.JSONArray {
-        val c = URL("https://api.telegram.org/bot$token/getUpdates?timeout=$timeoutSec&offset=$offset")
-            .openConnection() as HttpURLConnection
-        c.connectTimeout = 10000
-        c.readTimeout = (timeoutSec + 15) * 1000
-        return JSONObject(readAll(c)).optJSONArray("result") ?: org.json.JSONArray()
-    }
-
-    /** Downloads a file someone sent to the bot. */
-    fun downloadFile(token: String, fileId: String): ByteArray {
-        val c = api(token, "getFile?file_id=" + URLEncoder.encode(fileId, "UTF-8")).openConnection() as HttpURLConnection
-        c.connectTimeout = 10000
-        c.readTimeout = 20000
-        val path = JSONObject(readAll(c)).getJSONObject("result").getString("file_path")
-        val d = URL("https://api.telegram.org/file/bot$token/$path").openConnection() as HttpURLConnection
-        d.connectTimeout = 10000
-        d.readTimeout = 60000
-        try { return d.inputStream.readBytes() } finally { d.disconnect() }
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("chat_id", chat)
+            .addFormDataPart("caption", caption)
+            .addFormDataPart("photo", "snapshot.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
+            .build()
+        call(Request.Builder().url(url(token, "sendPhoto")).post(body).build())
     }
 
     /** Any file (video clip, backup) with a caption. */
     fun sendDocument(token: String, chat: String, bytes: ByteArray, fileName: String, caption: String, mime: String) {
-        val boundary = "----HomeCCTV" + System.currentTimeMillis()
-        val out = ByteArrayOutputStream()
-        fun field(name: String, value: String) {
-            out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("chat_id", chat)
+            .addFormDataPart("caption", caption)
+            .addFormDataPart("document", fileName, bytes.toRequestBody(mime.toMediaType()))
+            .build()
+        call(Request.Builder().url(url(token, "sendDocument")).post(body).build())
+    }
+
+    /** Long-polls new messages for the bot (waits up to [timeoutSec]). */
+    fun getUpdates(token: String, offset: Long, timeoutSec: Int): JSONArray {
+        val s = call(Request.Builder().url(url(token, "getUpdates?timeout=$timeoutSec&offset=$offset")).build())
+        return JSONObject(s).optJSONArray("result") ?: JSONArray()
+    }
+
+    /** Downloads a file someone sent to the bot. */
+    fun downloadFile(token: String, fileId: String): ByteArray {
+        val s = call(Request.Builder().url(url(token, "getFile?file_id=$fileId")).build())
+        val path = JSONObject(s).getJSONObject("result").getString("file_path")
+        client.newCall(Request.Builder().url("https://api.telegram.org/file/bot$token/$path").build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
+            return r.body?.bytes() ?: ByteArray(0)
         }
-        field("chat_id", chat)
-        field("caption", caption)
-        out.write("--$boundary\r\nContent-Disposition: form-data; name=\"document\"; filename=\"$fileName\"\r\nContent-Type: $mime\r\n\r\n".toByteArray())
-        out.write(bytes)
-        out.write("\r\n--$boundary--\r\n".toByteArray())
-        val all = out.toByteArray()
-        val c = api(token, "sendDocument").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"
-        c.connectTimeout = 10000
-        c.readTimeout = 120000
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-        c.setFixedLengthStreamingMode(all.size)
-        c.outputStream.use { it.write(all) }
-        readAll(c)
     }
 
     /** Chat id of the last person who wrote to the bot (send the bot any message first). */
     fun findChatId(token: String): String? {
-        val c = api(token, "getUpdates").openConnection() as HttpURLConnection
-        c.connectTimeout = 10000
-        c.readTimeout = 15000
-        val arr = JSONObject(readAll(c)).optJSONArray("result") ?: return null
+        val arr = getUpdates(token, 0, 0)
         for (i in arr.length() - 1 downTo 0) {
             val u = arr.getJSONObject(i)
             val msg = u.optJSONObject("message") ?: u.optJSONObject("channel_post") ?: continue
