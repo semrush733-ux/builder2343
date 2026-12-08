@@ -72,6 +72,7 @@ class MainActivity : Activity() {
 
     private var fullPlayer: MediaPlayer? = null
     private var bot: TelegramBot? = null
+    private var onlineView: OnlineView? = null
     private var dimView: View? = null
     private var lastInputAt = System.currentTimeMillis()
     private var pipFromGrid = false
@@ -191,6 +192,12 @@ class MainActivity : Activity() {
         started = false
         voicePlayer?.let { it.stop(); it.release() }
         voicePlayer = null
+        for (mp in clipPlayers) { mp.stop(); mp.release() }
+        clipPlayers.clear()
+        onlineView?.stop()
+        onlineView = null
+        detectorObj?.close()
+        detectorObj = null
         tts?.shutdown()
         tts = null
         tourOn = false
@@ -244,11 +251,15 @@ class MainActivity : Activity() {
     private fun startMonitors() {
         val api = isapi ?: return
         checkHdd()
-        bot = TelegramBot(this, handler, { cmd, arg -> onBotCommand(cmd, arg) }, { bytes -> onBackupReceived(bytes) },
+        bot = TelegramBot(this, handler, { cmd, arg, chat -> onBotCommand(cmd, arg, chat) }, { bytes -> onBackupReceived(bytes) },
             { bytes, ext -> playVoice(bytes, ext) })
             .also { it.start() }
         handler.removeCallbacks(minuteTick)
         handler.postDelayed(minuteTick, 10000)
+        if (app.webReady) onlineView = OnlineView(api, app.webSite, app.webKey) {
+            // cameras + names for the web page, read on the main thread
+            st.visible().map { Triple(it, camLabel(it), profile.ch(it)) }
+        }.also { it.start() }
         handler.removeCallbacks(watchdogTick)
         handler.postDelayed(watchdogTick, 20000)
         monitor = AlertMonitor(api) { ids, type -> handler.post { onAlert(ids, type) } }.also { it.start() }
@@ -320,8 +331,49 @@ class MainActivity : Activity() {
         }
         val night = app.isNight(now)
         showBanner("⚠  $label  ·  ${camLabel(cam)}", if (night) 0xE6DC2626.toInt() else 0xE6F59E0B.toInt(), 6000)
-        if (app.telegramAllowed(now)) sendTelegram(cam, label, withPhoto = label != "Video loss")
-        if (label == "Video loss") return
+        if (cam in profile.noAlert) return            // this camera is set to never alert
+        if (label == "Video loss") {
+            if (app.telegramAllowed(now)) sendTelegram(cam, label, null)
+            return
+        }
+        val api = isapi
+        if (app.personFilter != "off" && api != null) {
+            // check the picture for a person (or vehicle) before alerting
+            val ch = profile.ch(cam)
+            val vehicles = app.personFilter == "person_vehicle"
+            Thread {
+                val jpeg = try { api.snapshot(ch) } catch (_: Exception) { null }
+                val found = if (jpeg != null) detector()?.find(jpeg, vehicles) else null
+                handler.post {
+                    if (!started) return@post
+                    if (found != null && found.isEmpty()) {
+                        showBanner("Motion at ${camLabel(cam)}: no person seen, alert skipped", 0xCC334155.toInt(), 3000)
+                        return@post
+                    }
+                    val lbl = if (!found.isNullOrEmpty())
+                        found.joinToString(" + ") { it.replaceFirstChar { c -> c.uppercase() } } + " detected"
+                    else label
+                    if (!found.isNullOrEmpty()) EventLog.add(this, profile.id, cam, lbl)
+                    actOnAlert(cam, lbl, System.currentTimeMillis(), jpeg)
+                }
+            }.start()
+        } else {
+            actOnAlert(cam, label, now, null)
+        }
+    }
+
+    private var detectorObj: Detector? = null
+
+    @Synchronized
+    private fun detector(): Detector? {
+        if (detectorObj == null) detectorObj = Detector(this)
+        return detectorObj?.takeIf { it.available }
+    }
+
+    /** What an alert does: Telegram, night alarm / full screen, large view. */
+    private fun actOnAlert(cam: Int, label: String, now: Long, jpeg: ByteArray?) {
+        showBanner("⚠  $label  ·  ${camLabel(cam)}", if (app.isNight(now)) 0xE6DC2626.toInt() else 0xE6F59E0B.toInt(), 6000)
+        if (app.telegramAllowed(now)) sendTelegram(cam, label, jpeg)
         if (app.alarmAllowed(now)) {
             if (app.nightAlarm) playAlarm()
             if (app.nightFull && moveCam < 0) {
@@ -338,7 +390,6 @@ class MainActivity : Activity() {
         handler.removeCallbacks(alertEnd)
         handler.postDelayed(alertEnd, 30000)
         if (st.split > 0) {
-            // fixed boxes: only mark the box red
             alertCam = cam
             updateTileBadges()
             return
@@ -380,7 +431,8 @@ class MainActivity : Activity() {
     }
 
     /** Snapshot + caption to the user's Telegram bot (at most once a minute per camera). */
-    private fun sendTelegram(cam: Int, label: String, withPhoto: Boolean) {
+    /** Photo (+ buttons, + optional 10 s clip) to every chat, at most once a minute per camera. */
+    private fun sendTelegram(cam: Int, label: String, jpegIn: ByteArray?) {
         val now = System.currentTimeMillis()
         if (now - (lastTelegram[cam] ?: 0L) < 60000) return
         lastTelegram[cam] = now
@@ -389,26 +441,79 @@ class MainActivity : Activity() {
         val caption = "⚠ $label · ${camLabel(cam)}\n" +
             SimpleDateFormat("dd MMM yyyy  HH:mm:ss", Locale.US).format(Date(now)) + " · ${profile.label}"
         val ch = profile.ch(cam)
+        val noPhoto = label == "Video loss" || label == "Offline"
         Thread {
-            val jpeg = if (withPhoto && api != null) try { api.snapshot(ch) } catch (_: Exception) { null } else null
-            try {
-                Telegram.sendPhoto(a.tgToken, a.tgChat, caption, jpeg)
-            } catch (e: Exception) {
-                handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+            val jpeg = jpegIn ?: if (!noPhoto && api != null) try { api.snapshot(ch) } catch (_: Exception) { null } else null
+            for (chat in Telegram.chats(a.tgChat)) {
+                try {
+                    Telegram.sendPhoto(a.tgToken, chat, caption, jpeg, Telegram.alertButtons(cam))
+                } catch (e: Exception) {
+                    handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+                }
             }
         }.start()
+        if (a.alertClip && !noPhoto) recordClip(cam, "🎬 $label · ${camLabel(cam)}")
+    }
+
+    private val clipPlayers = ArrayList<MediaPlayer>()
+    private val lastClip = HashMap<Int, Long>()
+
+    /** Records 10 seconds of the camera and sends it to Telegram (at most every 2 minutes per camera). */
+    private fun recordClip(cam: Int, caption: String) {
+        val vlc = libVlc ?: return
+        val now = System.currentTimeMillis()
+        if (now - (lastClip[cam] ?: 0L) < 120000) return
+        lastClip[cam] = now
+        val f = java.io.File(cacheDir, "alert_${cam}_$now.mp4")
+        val mp = MediaPlayer(vlc)
+        val m = Media(vlc, Uri.parse(profile.liveUrl(cam, sub = cam !in subFailed)))
+        m.addOption(":network-caching=800")
+        m.addOption(":rtsp-tcp")
+        m.addOption(":no-audio")
+        m.addOption(":sout=#std{access=file,mux=mp4,dst='${f.absolutePath}'}")
+        mp.media = m
+        m.release()
+        mp.play()
+        clipPlayers.add(mp)
+        val a = app
+        handler.postDelayed({
+            if (clipPlayers.remove(mp)) {
+                mp.stop()
+                mp.release()
+            }
+            Thread {
+                try {
+                    if (f.exists() && f.length() > 20000) {
+                        val bytes = f.readBytes()
+                        for (chat in Telegram.chats(a.tgChat)) {
+                            try { Telegram.sendVideo(a.tgToken, chat, bytes, caption) } catch (_: Exception) {}
+                        }
+                    }
+                } finally {
+                    f.delete()
+                }
+            }.start()
+        }, 11000)
     }
 
     private fun sendTelegramText(text: String) {
         val a = app
-        Thread { try { Telegram.sendMessage(a.tgToken, a.tgChat, text) } catch (_: Exception) {} }.start()
+        Thread {
+            for (chat in Telegram.chats(a.tgChat)) try { Telegram.sendMessage(a.tgToken, chat, text) } catch (_: Exception) {}
+        }.start()
     }
 
     // ================================================================ Telegram commands
 
-    private fun reply(text: String) {
+    private var replyChat = ""        // chat that sent the current command
+
+    private fun reply(text: String, markup: String? = null) {
         if (!app.telegramReady) return
-        sendTelegramText(text)
+        val a = app
+        val targets = if (replyChat.isNotBlank()) listOf(replyChat) else Telegram.chats(a.tgChat)
+        Thread {
+            for (c in targets) try { Telegram.sendMessage(a.tgToken, c, text, markup) } catch (_: Exception) {}
+        }.start()
     }
 
     private fun findCams(arg: String): List<Int> {
@@ -419,8 +524,9 @@ class MainActivity : Activity() {
         return profile.names.indices.filter { profile.names[it].lowercase().contains(a) }
     }
 
-    private fun onBotCommand(cmd: String, arg: String) {
+    private fun onBotCommand(cmd: String, arg: String, chat: String = "") {
         if (!started) return
+        replyChat = chat
         when (cmd) {
             "/start", "/help" -> reply(
                 "Home CCTV commands:\n" +
@@ -438,8 +544,11 @@ class MainActivity : Activity() {
                     "/grid – back to all cameras\n" +
                     "/layout 1, 4, 6, 8, 9, 16, auto or big – screen layout\n" +
                     "/tour – auto rotate on the TV\n" +
+                    "Tap 📺 Show on TV under any photo to show that camera.\n" +
                     "🎤 Send a voice note – it plays on the TV\n" +
-                    "Send a HomeCCTV-backup file to restore settings."
+                    "Send a HomeCCTV-backup file to restore settings.\n\n" +
+                    "Or use the buttons below the message box.",
+                Telegram.KEYBOARD
             )
             "/snap", "/photo" -> {
                 val cams = findCams(arg)
@@ -448,13 +557,15 @@ class MainActivity : Activity() {
                 val a = app
                 val list = cams.map { it to camLabel(it) }
                 val chs = cams.map { profile.ch(it) }
+                val to = chat.ifBlank { Telegram.chats(a.tgChat).firstOrNull() ?: return }
                 Thread {
                     list.forEachIndexed { i, (_, label) ->
                         val jpeg = try { api.snapshot(chs[i]) } catch (_: Exception) { null }
                         try {
-                            Telegram.sendPhoto(a.tgToken, a.tgChat,
+                            Telegram.sendPhoto(a.tgToken, to,
                                 "📷 $label · " + SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()) +
-                                    if (jpeg == null) " (no picture: camera offline?)" else "", jpeg)
+                                    if (jpeg == null) " (no picture: camera offline?)" else "", jpeg,
+                                Telegram.alertButtons(cams[i]))
                         } catch (_: Exception) {}
                     }
                 }.start()
@@ -471,7 +582,7 @@ class MainActivity : Activity() {
                 reply("Alert mode: ${app.armLabel}")
             }
             "/summary" -> sendSummary(force = true)
-            "/backup" -> sendBackupToTelegram()
+            "/backup" -> sendBackupToTelegram(chat)
             "/show", "/full" -> {
                 val cams = findCams(arg)
                 if (arg.isBlank() || cams.isEmpty()) { reply("Which camera? e.g. /show 3 or /show gate"); return }
@@ -609,12 +720,13 @@ class MainActivity : Activity() {
 
     private fun dayKey() = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 
-    private fun sendBackupToTelegram() {
+    private fun sendBackupToTelegram(chat: String = "") {
         val a = app
         val text = Backup.export(this)
+        val to = chat.ifBlank { Telegram.chats(a.tgChat).firstOrNull() ?: return }
         Thread {
             try {
-                Telegram.sendDocument(a.tgToken, a.tgChat, text.toByteArray(), Backup.fileName(),
+                Telegram.sendDocument(a.tgToken, to, text.toByteArray(), Backup.fileName(),
                     "Home CCTV settings backup. Send this file back to the bot to restore.", "application/json")
             } catch (e: Exception) {
                 handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
@@ -632,6 +744,59 @@ class MainActivity : Activity() {
         recreate()
     }
 
+    private fun scheduledPhotos() {
+        val api = isapi ?: return
+        val a = app
+        val cams = if (a.schedCams.trim().lowercase() in listOf("", "all")) st.visible()
+        else a.schedCams.split(',', ' ', ';').mapNotNull { it.trim().removePrefix("d").removePrefix("D").toIntOrNull()?.minus(1) }
+            .filter { it in profile.names.indices }
+        val items = cams.map { Triple(it, camLabel(it), profile.ch(it)) }
+        Thread {
+            for ((cam, label, ch) in items) {
+                val jpeg = try { api.snapshot(ch) } catch (_: Exception) { null }
+                for (chat in Telegram.chats(a.tgChat)) try {
+                    Telegram.sendPhoto(a.tgToken, chat, "🕖 Scheduled photo · $label · " +
+                        SimpleDateFormat("HH:mm", Locale.US).format(Date()), jpeg, Telegram.alertButtons(cam))
+                } catch (_: Exception) {}
+            }
+        }.start()
+    }
+
+    /** Sunday report: alerts per camera, busiest hours, offline events, hard disk. */
+    private fun sendWeekly() {
+        val since = System.currentTimeMillis() - 7 * 24 * 3600 * 1000L
+        val ev = EventLog.list(this, profile.id).filter { it.time >= since }
+        val alerts = ev.filter { it.type != "Offline" }
+        val byCam = alerts.groupBy { it.cam }.entries.sortedByDescending { it.value.size }
+        val hourFmt = SimpleDateFormat("HH", Locale.US)
+        val busiest = alerts.groupBy { hourFmt.format(Date(it.time)) }.entries.sortedByDescending { it.value.size }.take(3)
+        val offline = ev.filter { it.type == "Offline" }.groupBy { it.cam }
+        val sb = StringBuilder("📅 Weekly report (last 7 days) · ${profile.label}\n\n")
+        sb.append("Alerts: ${alerts.size}\n")
+        if (byCam.isEmpty()) sb.append("No alerts this week.\n")
+        byCam.forEach { (cam, l) -> sb.append("• ${camLabel(cam)}: ${l.size}\n") }
+        if (busiest.isNotEmpty()) sb.append("\nBusiest hours: " + busiest.joinToString(", ") { "${it.key}:00 (${it.value.size})" } + "\n")
+        sb.append("\nOffline events: " + (if (offline.isEmpty()) "none" else offline.entries.joinToString(", ") { "${camLabel(it.key)} ×${it.value.size}" }) + "\n")
+        replyChat = ""
+        statusText { st -> reply(sb.toString() + "\n" + st) }
+    }
+
+    private fun showAlertCamsDialog() {
+        val all = profile.names.indices.toList()
+        val labels = all.map { camLabel(it) }.toTypedArray()
+        val checked = all.map { it !in profile.noAlert }.toBooleanArray()
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Cameras that send alerts")
+            .setMultiChoiceItems(labels, checked) { _, w, on -> checked[w] = on }
+            .setPositiveButton("Save") { _, _ ->
+                profile.noAlert = all.filter { !checked[it] }.toMutableList()
+                Store.updateActive(this, profile)
+                toast("Saved: ${all.count { checked[it] }} of ${all.size} cameras send alerts")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     // ================================================================ every minute: summary, hard disk, dim
 
     private var lastHddCheck = System.currentTimeMillis()
@@ -646,7 +811,26 @@ class MainActivity : Activity() {
                 val c = java.util.Calendar.getInstance()
                 val n = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
                 val sent = getSharedPreferences("store", MODE_PRIVATE).getString("lastSummary", "")
-                if (n >= sm && n < sm + 120 && sent != dayKey()) sendSummary(force = false)
+                if (n >= sm && n < sm + 120 && sent != dayKey()) { replyChat = ""; sendSummary(force = false) }
+            }
+            if (app.telegramReady) {
+                val c = java.util.Calendar.getInstance()
+                val n = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+                val sp = getSharedPreferences("store", MODE_PRIVATE)
+                // scheduled photos (e.g. 07:00, 19:00)
+                for ((t, m) in app.schedMinutes()) {
+                    if (n >= m && n < m + 10 && sp.getString("sched_$t", "") != dayKey()) {
+                        sp.edit().putString("sched_$t", dayKey()).apply()
+                        scheduledPhotos()
+                    }
+                }
+                // weekly report on Sunday at the summary time
+                val wm = sm ?: 8 * 60
+                if (app.weeklyOn && c.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY &&
+                    n >= wm && n < wm + 120 && sp.getString("lastWeekly", "") != dayKey()) {
+                    sp.edit().putString("lastWeekly", dayKey()).apply()
+                    sendWeekly()
+                }
             }
             // hard disk every 6 hours
             if (now - lastHddCheck > 6 * 3600 * 1000L) {
@@ -1193,6 +1377,17 @@ class MainActivity : Activity() {
         val profiles = Store.profiles(this)
         if (profiles.size > 1) add("⇄", "Switch NVR (${profile.label})") { switchNvr(profiles) }
         if (app.pin.isNotEmpty()) add("■", "Lock now") { lockNow() }
+        add("⚑", "Cameras that send alerts (${profile.names.size - profile.noAlert.count { it in profile.names.indices }} / ${profile.names.size})") { showAlertCamsDialog() }
+        add("👤", "Alert filter: " + when (app.personFilter) { "person" -> "people only"; "person_vehicle" -> "people + vehicles"; else -> "all motion" }) {
+            val opts = listOf("off" to "All motion (no filter)", "person" to "People only", "person_vehicle" to "People + vehicles")
+            dialogItems("Alert only when the picture shows…", opts.map { (k, l) ->
+                ((if (k == app.personFilter) "✓  " else "     ") + l) to {
+                    app.personFilter = k
+                    Store.saveApp(this, app)
+                    if (k != "off" && detector() == null) toast("Person detection is not available on this TV; all motion will alert")
+                }
+            })
+        }
         add("◎", "Alert mode: ${app.armLabel}") {
             val modes = listOf("auto", "away", "home")
             val labels = listOf(

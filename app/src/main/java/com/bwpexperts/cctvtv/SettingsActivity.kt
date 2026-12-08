@@ -19,6 +19,12 @@ class SettingsActivity : Activity() {
     private lateinit var summaryTime: EditText
     private lateinit var dimNight: CheckBox
     private lateinit var pipOnLeave: CheckBox
+    private lateinit var alertClip: CheckBox
+    private lateinit var weeklyOn: CheckBox
+    private lateinit var schedTimes: EditText
+    private lateinit var schedCams: EditText
+    private lateinit var webSite: EditText
+    private lateinit var webKey: EditText
     private val dlg = android.R.style.Theme_DeviceDefault_Dialog_Alert
 
     private lateinit var profileBtn: Button
@@ -76,6 +82,12 @@ class SettingsActivity : Activity() {
         summaryTime = findViewById(R.id.summaryTime)
         dimNight = findViewById(R.id.dimNight)
         pipOnLeave = findViewById(R.id.pipOnLeave)
+        alertClip = findViewById(R.id.alertClip)
+        weeklyOn = findViewById(R.id.weeklyOn)
+        schedTimes = findViewById(R.id.schedTimes)
+        schedCams = findViewById(R.id.schedCams)
+        webSite = findViewById(R.id.webSite)
+        webKey = findViewById(R.id.webKey)
 
         profiles = Store.profiles(this)
         active = Store.activeIndex(this).coerceIn(0, profiles.size - 1)
@@ -100,6 +112,12 @@ class SettingsActivity : Activity() {
         summaryTime.setText(a.summaryTime)
         dimNight.isChecked = a.dimNight
         pipOnLeave.isChecked = a.pipOnLeave
+        alertClip.isChecked = a.alertClip
+        weeklyOn.isChecked = a.weeklyOn
+        schedTimes.setText(a.schedTimes)
+        schedCams.setText(a.schedCams)
+        webSite.setText(a.webSite)
+        webKey.setText(a.webKey)
         findViewById<Button>(R.id.backupExport).setOnClickListener { exportBackup() }
         findViewById<Button>(R.id.backupImport).setOnClickListener { importBackup() }
         findViewById<Button>(R.id.tgFind).setOnClickListener { findChatId() }
@@ -321,6 +339,12 @@ class SettingsActivity : Activity() {
             toast("Night hours must look like 23:00 and 06:00")
             return
         }
+        val badSched = schedTimes.text.toString().split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }
+            .firstOrNull { !Store.app(this).validTime(it) }
+        if (badSched != null) {
+            toast("Scheduled photo time \"$badSched\" must look like 07:00")
+            return
+        }
         val sumT = summaryTime.text.toString().trim()
         if (!oldApp.validTime(sumT)) {
             toast("Summary time must look like 08:00")
@@ -352,7 +376,13 @@ class SettingsActivity : Activity() {
                 summaryOn = summaryOn.isChecked,
                 summaryTime = sumT,
                 dimNight = dimNight.isChecked,
-                pipOnLeave = pipOnLeave.isChecked
+                pipOnLeave = pipOnLeave.isChecked,
+                alertClip = alertClip.isChecked,
+                weeklyOn = weeklyOn.isChecked,
+                schedTimes = schedTimes.text.toString().trim(),
+                schedCams = schedCams.text.toString().trim().ifBlank { "all" },
+                webSite = webSite.text.toString().trim(),
+                webKey = webKey.text.toString().trim()
             )
         )
         toast("Saved")

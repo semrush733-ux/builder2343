@@ -95,22 +95,43 @@ object Telegram {
         }
     }
 
-    fun sendMessage(token: String, chat: String, text: String) {
-        val body = FormBody.Builder().add("chat_id", chat).add("text", text).build()
+    /** "123, 456" -> ["123", "456"] (several family members). */
+    fun chats(s: String): List<String> = s.split(',', ';', ' ', '\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+    /** Buttons that stay under the message box in the bot chat. */
+    val KEYBOARD: String = org.json.JSONObject().put("resize_keyboard", true).put("is_persistent", true)
+        .put("keyboard", org.json.JSONArray()
+            .put(org.json.JSONArray().put("📷 Snap all").put("📺 All cameras on TV").put("🔄 Tour"))
+            .put(org.json.JSONArray().put("📊 Status").put("🕘 Events").put("☀ Summary"))
+            .put(org.json.JSONArray().put("🔔 Away").put("🔕 Home").put("🌙 Auto")))
+        .toString()
+
+    /** Inline button under an alert: show that camera on the TV / take a new photo. */
+    fun alertButtons(cam: Int): String = org.json.JSONObject().put("inline_keyboard", org.json.JSONArray().put(
+        org.json.JSONArray()
+            .put(org.json.JSONObject().put("text", "📺 Show on TV").put("callback_data", "show:${cam + 1}"))
+            .put(org.json.JSONObject().put("text", "📷 New photo").put("callback_data", "snap:${cam + 1}"))
+    )).toString()
+
+    fun sendMessage(token: String, chat: String, text: String, markup: String? = null) {
+        val b = FormBody.Builder().add("chat_id", chat).add("text", text)
+        if (markup != null) b.add("reply_markup", markup)
+        val body = b.build()
         call(Request.Builder().url(url(token, "sendMessage")).post(body).build())
     }
 
     /** Photo with caption; falls back to a text message when there is no picture. */
-    fun sendPhoto(token: String, chat: String, caption: String, jpeg: ByteArray?) {
+    fun sendPhoto(token: String, chat: String, caption: String, jpeg: ByteArray?, markup: String? = null) {
         if (jpeg == null || jpeg.isEmpty()) {
-            sendMessage(token, chat, caption)
+            sendMessage(token, chat, caption, markup)
             return
         }
-        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+        val mb = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("chat_id", chat)
             .addFormDataPart("caption", caption)
             .addFormDataPart("photo", "snapshot.jpg", jpeg.toRequestBody("image/jpeg".toMediaType()))
-            .build()
+        if (markup != null) mb.addFormDataPart("reply_markup", markup)
+        val body = mb.build()
         call(Request.Builder().url(url(token, "sendPhoto")).post(body).build())
     }
 
@@ -122,6 +143,22 @@ object Telegram {
             .addFormDataPart("document", fileName, bytes.toRequestBody(mime.toMediaType()))
             .build()
         call(Request.Builder().url(url(token, "sendDocument")).post(body).build())
+    }
+
+    /** Short video clip (plays inside Telegram). */
+    fun sendVideo(token: String, chat: String, bytes: ByteArray, caption: String) {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("chat_id", chat)
+            .addFormDataPart("caption", caption)
+            .addFormDataPart("supports_streaming", "true")
+            .addFormDataPart("video", "clip.mp4", bytes.toRequestBody("video/mp4".toMediaType()))
+            .build()
+        call(Request.Builder().url(url(token, "sendVideo")).post(body).build())
+    }
+
+    fun answerCallback(token: String, id: String, text: String) {
+        val body = FormBody.Builder().add("callback_query_id", id).add("text", text).build()
+        try { call(Request.Builder().url(url(token, "answerCallbackQuery")).post(body).build()) } catch (_: Exception) {}
     }
 
     /** Long-polls new messages for the bot (waits up to [timeoutSec]). */

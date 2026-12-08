@@ -20,7 +20,8 @@ data class NvrProfile(
     var names: MutableList<String>,
     var channels: MutableList<Int>,
     var camIps: MutableList<String> = mutableListOf(),  // camera IPs (for day/night + light control)
-    var camPass: String = ""                             // camera password if different from the NVR
+    var camPass: String = "",                            // camera password if different from the NVR
+    var noAlert: MutableList<Int> = mutableListOf()      // cameras that never send alerts
 ) {
     fun camIp(i: Int): String = camIps.getOrNull(i) ?: ""
 
@@ -58,6 +59,7 @@ data class NvrProfile(
         .put("user", user).put("pass", pass)
         .put("names", JSONArray(names)).put("channels", JSONArray(channels))
         .put("camIps", JSONArray(camIps)).put("camPass", camPass)
+        .put("noAlert", JSONArray(noAlert))
 
     companion object {
         val DEFAULT_NAMES = listOf("Camera 03", "Cam 1", "Camera 01", "Camera 02", "Camera 01", "Camera 01", "Camera 01")
@@ -66,6 +68,7 @@ data class NvrProfile(
             val n = o.optJSONArray("names") ?: JSONArray()
             val c = o.optJSONArray("channels") ?: JSONArray()
             val ci = o.optJSONArray("camIps") ?: JSONArray()
+            val na = o.optJSONArray("noAlert") ?: JSONArray()
             val p = NvrProfile(
                 id = o.optString("id", "p" + System.currentTimeMillis()),
                 label = o.optString("label", "NVR"),
@@ -77,7 +80,8 @@ data class NvrProfile(
                 names = (0 until n.length()).map { n.optString(it) }.toMutableList(),
                 channels = (0 until c.length()).map { c.optInt(it) }.toMutableList(),
                 camIps = (0 until ci.length()).map { ci.optString(it) }.toMutableList(),
-                camPass = o.optString("camPass", "")
+                camPass = o.optString("camPass", ""),
+                noAlert = (0 until na.length()).map { na.optInt(it) }.toMutableList()
             )
             p.normalize()
             return p
@@ -112,8 +116,20 @@ data class AppSettings(
     var summaryOn: Boolean = true,  // daily Telegram summary
     var summaryTime: String = "08:00",
     var dimNight: Boolean = false,  // dim the screen at night after 5 min without remote use
-    var pipOnLeave: Boolean = true  // keep a small camera view when leaving the app (picture in picture)
+    var pipOnLeave: Boolean = true, // keep a small camera view when leaving the app (picture in picture)
+    var personFilter: String = "off", // off / person / person_vehicle: only alert when the snapshot shows one
+    var alertClip: Boolean = false,  // send a 10-second video clip with Telegram alerts
+    var schedTimes: String = "",     // scheduled photos, e.g. "07:00, 19:00"
+    var schedCams: String = "all",   // which cameras for scheduled photos ("all" or "1, 3")
+    var weeklyOn: Boolean = true,    // weekly report every Sunday
+    var webSite: String = "",        // online view website, e.g. https://tg.bwpexperts.com
+    var webKey: String = ""          // online view upload key (from the WordPress plugin)
 ) {
+    fun schedMinutes(): List<Pair<String, Int>> =
+        schedTimes.split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { t -> mins(t)?.let { t to it } }
+
+    val webReady get() = webSite.isNotBlank() && webKey.isNotBlank()
+
     fun telegramAllowed(now: Long = System.currentTimeMillis()) =
         telegramReady && armMode != "home" && (armMode == "away" || !tgNightOnly || isNight(now))
 
@@ -230,7 +246,14 @@ object Store {
             summaryOn = sp.getBoolean("summaryOn", true),
             summaryTime = sp.getString("summaryTime", "08:00") ?: "08:00",
             dimNight = sp.getBoolean("dimNight", false),
-            pipOnLeave = sp.getBoolean("pipOnLeave", true)
+            pipOnLeave = sp.getBoolean("pipOnLeave", true),
+            personFilter = sp.getString("personFilter", "off") ?: "off",
+            alertClip = sp.getBoolean("alertClip", false),
+            schedTimes = sp.getString("schedTimes", "") ?: "",
+            schedCams = sp.getString("schedCams", "all") ?: "all",
+            weeklyOn = sp.getBoolean("weeklyOn", true),
+            webSite = sp.getString("webSite", "") ?: "",
+            webKey = sp.getString("webKey", "") ?: ""
         )
     }
 
@@ -258,6 +281,13 @@ object Store {
             .putString("summaryTime", a.summaryTime)
             .putBoolean("dimNight", a.dimNight)
             .putBoolean("pipOnLeave", a.pipOnLeave)
+            .putString("personFilter", a.personFilter)
+            .putBoolean("alertClip", a.alertClip)
+            .putString("schedTimes", a.schedTimes)
+            .putString("schedCams", a.schedCams)
+            .putBoolean("weeklyOn", a.weeklyOn)
+            .putString("webSite", a.webSite)
+            .putString("webKey", a.webKey)
             .apply()
     }
 }

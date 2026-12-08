@@ -10,7 +10,7 @@ import android.os.Handler
 class TelegramBot(
     private val ctx: Context,
     private val main: Handler,
-    private val onCommand: (cmd: String, arg: String) -> Unit,
+    private val onCommand: (cmd: String, arg: String, chat: String) -> Unit,
     private val onBackupFile: (ByteArray) -> Unit,
     private val onVoice: (ByteArray, String) -> Unit
 ) {
@@ -41,9 +41,23 @@ class TelegramBot(
                     for (i in 0 until ups.length()) {
                         val u = ups.getJSONObject(i)
                         offset = maxOf(offset, u.getLong("update_id") + 1)
+                        val allowed = Telegram.chats(a.tgChat)
+                        // tapped button under an alert (Show on TV / New photo)
+                        val cb = u.optJSONObject("callback_query")
+                        if (cb != null) {
+                            val cbChat = cb.optJSONObject("message")?.optJSONObject("chat")?.opt("id")?.toString()
+                                ?: cb.optJSONObject("from")?.opt("id")?.toString() ?: continue
+                            if (cbChat !in allowed) continue
+                            val data = cb.optString("data")
+                            Telegram.answerCallback(a.tgToken, cb.getString("id"), "OK")
+                            val cmd = "/" + data.substringBefore(':')
+                            val arg = data.substringAfter(':', "")
+                            main.post { onCommand(cmd, arg, cbChat) }
+                            continue
+                        }
                         val msg = u.optJSONObject("message") ?: continue
                         val chat = msg.optJSONObject("chat")?.opt("id")?.toString() ?: continue
-                        if (chat != a.tgChat) continue
+                        if (chat !in allowed) continue
                         val doc = msg.optJSONObject("document")
                         if (doc != null && doc.optString("file_name").startsWith("HomeCCTV-backup")) {
                             val bytes = Telegram.downloadFile(a.tgToken, doc.getString("file_id"))
@@ -58,11 +72,24 @@ class TelegramBot(
                             main.post { onVoice(bytes, ext) }
                             continue
                         }
-                        val text = msg.optString("text").trim()
+                        var text = msg.optString("text").trim()
+                        // keyboard buttons send their label as text
+                        text = when (text) {
+                            "📷 Snap all" -> "/snap"
+                            "📺 All cameras on TV" -> "/grid"
+                            "🔄 Tour" -> "/tour"
+                            "📊 Status" -> "/status"
+                            "🕘 Events" -> "/events"
+                            "☀ Summary" -> "/summary"
+                            "🔔 Away" -> "/away"
+                            "🔕 Home" -> "/home"
+                            "🌙 Auto" -> "/auto"
+                            else -> text
+                        }
                         if (!text.startsWith("/")) continue
                         val cmd = text.substringBefore(' ').substringBefore('@').lowercase()
                         val arg = text.substringAfter(' ', "").trim()
-                        main.post { onCommand(cmd, arg) }
+                        main.post { onCommand(cmd, arg, chat) }
                     }
                     prefs().edit().putLong("tgOffset", offset).apply()
                 } catch (_: Exception) {

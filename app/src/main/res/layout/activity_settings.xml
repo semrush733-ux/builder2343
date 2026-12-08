@@ -197,7 +197,7 @@
         <TextView style="@style/Label" android:text="Bot token" />
         <EditText android:id="@+id/tgToken" style="@style/Field" android:inputType="textPassword" />
 
-        <TextView style="@style/Label" android:text="Chat ID" />
+        <TextView style="@style/Label" android:text="Chat ID (family members too: separate with commas, e.g. 9290474633, 123456789)" />
         <EditText android:id="@+id/tgChat" style="@style/Field" android:inputType="text" />
 
         <TextView style="@style/Label" android:text="Telegram relay address (only if Telegram is blocked, e.g. https://tg.yourdomain.com · leave empty for direct)" />
@@ -242,11 +242,54 @@
             android:textSize="13sp" />
 
         <CheckBox
+            android:id="@+id/alertClip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Also send a 10-second video clip with each alert"
+            android:textColor="@color/text" />
+
+        <CheckBox
+            android:id="@+id/weeklyOn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Weekly report every Sunday (at the summary time)"
+            android:textColor="@color/text" />
+
+        <TextView style="@style/Label" android:text="Scheduled photos: times (HH:MM, comma separated, e.g. 07:00, 19:00 · empty = off)" />
+        <EditText android:id="@+id/schedTimes" style="@style/Field" android:inputType="text" />
+
+        <TextView style="@style/Label" android:text="Scheduled photos: cameras (all, or numbers like 1, 3)" />
+        <EditText android:id="@+id/schedCams" style="@style/Field" android:inputType="text" />
+
+        <CheckBox
             android:id="@+id/tgNightOnly"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Send to Telegram only during night hours"
             android:textColor="@color/text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="Online view (website)"
+            android:textColor="@color/text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="Watch all cameras on your website from anywhere. Needs the BWP Home CCTV Relay plugin (v1.1+): copy the website and upload key from its settings page."
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
+
+        <TextView style="@style/Label" android:text="Website (e.g. https://tg.bwpexperts.com)" />
+        <EditText android:id="@+id/webSite" style="@style/Field" android:inputType="textUri" />
+
+        <TextView style="@style/Label" android:text="Upload key (from the plugin)" />
+        <EditText android:id="@+id/webKey" style="@style/Field" android:inputType="textPassword" />
 
         <TextView
             android:layout_width="wrap_content"

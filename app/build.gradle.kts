@@ -9,10 +9,10 @@ android {
 
     defaultConfig {
         applicationId = "com.bwpexperts.cctvtv"
-        minSdk = 21
+        minSdk = 24
         targetSdk = 35
-        versionCode = 16
-        versionName = "4.3"
+        versionCode = 17
+        versionName = "5.0"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
@@ -41,6 +41,10 @@ android {
         }
     }
 
+    androidResources {
+        noCompress += "tflite"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -54,4 +58,5 @@ dependencies {
     implementation("org.videolan.android:libvlc-all:3.5.1")
     implementation("androidx.core:core:1.13.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.mediapipe:tasks-vision:0.10.14")
 }
