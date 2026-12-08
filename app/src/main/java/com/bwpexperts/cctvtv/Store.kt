@@ -116,7 +116,7 @@ data class AppSettings(
     var summaryOn: Boolean = true,  // daily Telegram summary
     var summaryTime: String = "08:00",
     var dimNight: Boolean = false,  // dim the screen at night after 5 min without remote use
-    var pipOnLeave: Boolean = true, // keep a small camera view when leaving the app (picture in picture)
+    var pipOnLeave: Boolean = false, // keep a small camera view when leaving the app (picture in picture)
     var personFilter: String = "off", // off / person / person_vehicle: only alert when the snapshot shows one
     var alertClip: Boolean = false,  // send a 10-second video clip with Telegram alerts
     var schedTimes: String = "",     // scheduled photos, e.g. "07:00, 19:00"
@@ -246,7 +246,7 @@ object Store {
             summaryOn = sp.getBoolean("summaryOn", true),
             summaryTime = sp.getString("summaryTime", "08:00") ?: "08:00",
             dimNight = sp.getBoolean("dimNight", false),
-            pipOnLeave = sp.getBoolean("pipOnLeave", true),
+            pipOnLeave = sp.getBoolean("pipOnLeave2", false),
             personFilter = sp.getString("personFilter", "off") ?: "off",
             alertClip = sp.getBoolean("alertClip", false),
             schedTimes = sp.getString("schedTimes", "") ?: "",
@@ -280,7 +280,7 @@ object Store {
             .putBoolean("summaryOn", a.summaryOn)
             .putString("summaryTime", a.summaryTime)
             .putBoolean("dimNight", a.dimNight)
-            .putBoolean("pipOnLeave", a.pipOnLeave)
+            .putBoolean("pipOnLeave2", a.pipOnLeave)
             .putString("personFilter", a.personFilter)
             .putBoolean("alertClip", a.alertClip)
             .putString("schedTimes", a.schedTimes)
