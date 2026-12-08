@@ -35,6 +35,10 @@ class PlaybackActivity : Activity() {
     private var pendingMs = -1L
     private var seekTarget: Long? = null
     private var paused = false
+    private var speed = 1f
+    private lateinit var timeline: TimelineView
+    private lateinit var speedBtn: TextView
+    private var timelineCam = -1
     private val handler = Handler(Looper.getMainLooper())
     private val dlg = android.R.style.Theme_DeviceDefault_Dialog_Alert
     private val fmt = SimpleDateFormat("EEE dd MMM yyyy   HH:mm:ss", Locale.US)
@@ -47,6 +51,9 @@ class PlaybackActivity : Activity() {
         title = findViewById(R.id.title)
         timeLabel = findViewById(R.id.timeLabel)
         status = findViewById(R.id.status)
+        timeline = findViewById(R.id.timeline)
+        speedBtn = findViewById(R.id.bSpeed)
+        timeline.onSeek = { t -> seekTarget = null; playAt(t) }
         profile = Store.active(this)
         cam = intent.getIntExtra("cam", -1)
         pendingMs = intent.getLongExtra("time", -1L)
@@ -57,6 +64,9 @@ class PlaybackActivity : Activity() {
         findViewById<View>(R.id.bPlus30).setOnClickListener { seekBy(30000L) }
         findViewById<View>(R.id.bPlus10).setOnClickListener { seekBy(10 * 60000L) }
         findViewById<View>(R.id.bPick).setOnClickListener { pickCamera() }
+        findViewById<View>(R.id.bPrevEvt).setOnClickListener { jumpEvent(-1) }
+        findViewById<View>(R.id.bNextEvt).setOnClickListener { jumpEvent(1) }
+        speedBtn.setOnClickListener { cycleSpeed() }
     }
 
     override fun onStart() {
@@ -89,7 +99,7 @@ class PlaybackActivity : Activity() {
     private fun pickCamera() {
         val labels = profile.names.mapIndexed { i, n -> "D${i + 1} · $n" }.toTypedArray()
         AlertDialog.Builder(this, dlg)
-            .setTitle("Kis camera ki recording?")
+            .setTitle("Recordings of which camera?")
             .setItems(labels) { _, w -> cam = w; pickDay() }
             .setOnCancelListener { finishIfNothing() }
             .show()
@@ -102,15 +112,15 @@ class PlaybackActivity : Activity() {
         }
         val labels = days.mapIndexed { i, c ->
             when (i) {
-                0 -> "Aaj  (${df.format(c.time)})"
-                1 -> "Kal  (${df.format(c.time)})"
+                0 -> "Today  (${df.format(c.time)})"
+                1 -> "Yesterday  (${df.format(c.time)})"
                 else -> df.format(c.time)
             }
         }.toMutableList()
-        labels.add("▤  Purani recording · mahina chunein")
-        labels.add("▦  Koi bhi tareekh (calendar)")
+        labels.add("▤  Older recordings · choose a month")
+        labels.add("▦  Any date (calendar)")
         AlertDialog.Builder(this, dlg)
-            .setTitle("Din chunein · ${profile.names.getOrNull(cam) ?: ""}")
+            .setTitle("Choose a day · ${profile.names.getOrNull(cam) ?: ""}")
             .setItems(labels.toTypedArray()) { _, w ->
                 when {
                     w < days.size -> pickSegment(days[w])
@@ -130,14 +140,14 @@ class PlaybackActivity : Activity() {
             (Calendar.getInstance().clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, -m) }
         }
         AlertDialog.Builder(this, dlg)
-            .setTitle("Mahina chunein")
+            .setTitle("Choose a month")
             .setItems(months.map { mf.format(it.time) }.toTypedArray()) { _, w -> loadMonthDays(months[w]) }
             .setOnCancelListener { finishIfNothing() }
             .show()
     }
 
     private fun loadMonthDays(month: Calendar) {
-        status.text = "NVR mein recording wale din dhoond raha hoon…"
+        status.text = "Finding days with recordings on the NVR…"
         status.visibility = View.VISIBLE
         val y = month.get(Calendar.YEAR)
         val m = month.get(Calendar.MONTH) + 1
@@ -146,16 +156,16 @@ class PlaybackActivity : Activity() {
             runOnUiThread {
                 if (player == null) status.visibility = View.GONE
                 if (days == null) {
-                    status.text = "NVR se din ki list nahi mili, calendar se tareekh chunein"
+                    status.text = "Could not get the day list from the NVR, pick a date from the calendar"
                     status.visibility = View.VISIBLE
                     pickCalendar(month)
                     return@runOnUiThread
                 }
                 if (days.isEmpty()) {
                     AlertDialog.Builder(this, dlg)
-                        .setTitle("Is mahine koi recording nahi")
-                        .setMessage("${SimpleDateFormat("MMMM yyyy", Locale.US).format(month.time)} mein is camera ki recording hard disk par nahi hai.")
-                        .setPositiveButton("Doosra mahina") { _, _ -> pickMonth() }
+                        .setTitle("No recordings this month")
+                        .setMessage("${SimpleDateFormat("MMMM yyyy", Locale.US).format(month.time)} has no recordings of this camera on the hard disk.")
+                        .setPositiveButton("Another month") { _, _ -> pickMonth() }
                         .setNegativeButton("Cancel") { _, _ -> finishIfNothing() }
                         .show()
                     return@runOnUiThread
@@ -163,7 +173,7 @@ class PlaybackActivity : Activity() {
                 val df = SimpleDateFormat("EEE dd MMM yyyy", Locale.US)
                 val cals = days.map { d -> (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, d) } }
                 AlertDialog.Builder(this, dlg)
-                    .setTitle("Recording wale din (${days.size})")
+                    .setTitle("Days with recordings (${days.size})")
                     .setItems(cals.map { "●  " + df.format(it.time) }.toTypedArray()) { _, w -> pickSegment(cals[w]) }
                     .setOnCancelListener { finishIfNothing() }
                     .show()
@@ -188,7 +198,7 @@ class PlaybackActivity : Activity() {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         val to = minOf(from + 24 * 3600 * 1000L - 1000, System.currentTimeMillis())
-        status.text = "Is din ki recording dhoond raha hoon…"
+        status.text = "Searching recordings for this day…"
         status.visibility = View.VISIBLE
         Thread {
             val segs = try { api().searchSegments(profile.ch(cam), from, to) } catch (_: Exception) { null }
@@ -196,7 +206,7 @@ class PlaybackActivity : Activity() {
                 if (player == null) status.visibility = View.GONE
                 if (segs.isNullOrEmpty()) {
                     if (segs != null) {
-                        status.text = "Is din NVR mein recording nahi mili. Phir bhi waqt chun kar dekh sakte hain."
+                        status.text = "No recordings found for this day. You can still pick a time."
                         status.visibility = View.VISIBLE
                     }
                     pickHour(day)
@@ -215,7 +225,7 @@ class PlaybackActivity : Activity() {
                     val mins = ((sg.end - sg.start) / 60000).coerceAtLeast(1)
                     "▶  ${tf.format(Date(sg.start))} – ${tf.format(Date(sg.end))}   ·  ${sg.type}  ·  $mins min"
                 }.toMutableList()
-                labels.add("⏱  Waqt khud chunein (ghanta / minute)")
+                labels.add("⏱  Pick a time (hour / minute)")
                 AlertDialog.Builder(this, dlg)
                     .setTitle(SimpleDateFormat("EEE dd MMM yyyy", Locale.US).format(day.time) + " · recordings")
                     .setItems(labels.toTypedArray()) { _, w ->
@@ -230,7 +240,7 @@ class PlaybackActivity : Activity() {
     private fun pickHour(day: Calendar) {
         val labels = (0..23).map { "%02d:00 – %02d:59".format(it, it) }.toTypedArray()
         AlertDialog.Builder(this, dlg)
-            .setTitle("Ghanta chunein")
+            .setTitle("Choose the hour")
             .setItems(labels) { _, h -> pickMinute(day, h) }
             .setOnCancelListener { finishIfNothing() }
             .show()
@@ -240,7 +250,7 @@ class PlaybackActivity : Activity() {
         val mins = (0..55 step 5).toList()
         val labels = mins.map { "%02d:%02d".format(h, it) }.toTypedArray()
         AlertDialog.Builder(this, dlg)
-            .setTitle("Waqt chunein")
+            .setTitle("Choose the time")
             .setItems(labels) { _, w ->
                 val c = day.clone() as Calendar
                 c.set(Calendar.HOUR_OF_DAY, h)
@@ -263,16 +273,19 @@ class PlaybackActivity : Activity() {
         baseMs = if (ms > now - 30000) now - 60000 else ms
         paused = false
         title.text = "Recording  ·  D${cam + 1} ${profile.names[cam]}"
-        status.text = "Recording load ho rahi hai…"
+        status.text = "Loading recording…"
         status.visibility = View.VISIBLE
         val mp = MediaPlayer(vlc)
         mp.attachViews(video, null, false, true)
         mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
         mp.setEventListener { e ->
             when (e.type) {
-                MediaPlayer.Event.Playing -> status.visibility = View.GONE
+                MediaPlayer.Event.Playing -> {
+                    status.visibility = View.GONE
+                    if (speed != 1f) mp.rate = speed
+                }
                 MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
-                    status.text = "Is waqt ki recording nahi mili.\n◀ ▶ ya ▲ ▼ se waqt badlein, MENU se naya waqt chunein"
+                    status.text = "No recording at this time.\nUse ◀ ▶ or ▲ ▼ to change the time, MENU to pick a new time"
                     status.visibility = View.VISIBLE
                 }
             }
@@ -285,6 +298,7 @@ class PlaybackActivity : Activity() {
         m.release()
         mp.play()
         player = mp
+        loadTimeline(baseMs)
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
@@ -308,9 +322,53 @@ class PlaybackActivity : Activity() {
         override fun run() {
             val target = seekTarget
             timeLabel.text = if (target != null) "→ " + fmt.format(Date(target))
-            else fmt.format(Date(currentMs())) + if (paused) "   ⏸" else ""
+            else fmt.format(Date(currentMs())) + (if (paused) "   ⏸" else "") + (if (speed != 1f) "   ${speed.toInt()}x" else "")
+            timeline.position = target ?: currentMs()
             handler.postDelayed(this, 500)
         }
+    }
+
+    private fun dayStartOf(ms: Long): Long = (Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }).timeInMillis
+
+    /** Loads the recorded pieces of the shown day into the timeline (once per day / camera). */
+    private fun loadTimeline(ms: Long) {
+        val ds = dayStartOf(ms)
+        if (ds == timeline.dayStart && cam == timelineCam) return
+        timeline.dayStart = ds
+        timelineCam = cam
+        timeline.segments = emptyList()
+        val c = cam
+        Thread {
+            val segs = try {
+                api().searchSegments(profile.ch(c), ds, minOf(ds + 24 * 3600 * 1000L - 1000, System.currentTimeMillis()))
+            } catch (_: Exception) { emptyList() }
+            runOnUiThread { if (timeline.dayStart == ds && timelineCam == c) timeline.segments = segs }
+        }.start()
+    }
+
+    /** Next / previous motion or event piece on the timeline. */
+    private fun jumpEvent(dir: Int) {
+        val now = currentMs()
+        val events = timeline.segments.filter { it.type != "Recording" }.ifEmpty { timeline.segments }
+        val target = if (dir > 0) events.firstOrNull { it.start > now + 5000 }?.start
+        else events.lastOrNull { it.start < now - 15000 }?.start
+        if (target == null) {
+            status.text = if (dir > 0) "No later event on this day" else "No earlier event on this day"
+            status.visibility = View.VISIBLE
+            handler.postDelayed({ if (player != null) status.visibility = View.GONE }, 2500)
+            return
+        }
+        seekTarget = null
+        playAt(target)
+    }
+
+    private fun cycleSpeed() {
+        speed = when (speed) { 1f -> 2f; 2f -> 4f; 4f -> 8f; else -> 1f }
+        player?.rate = speed
+        speedBtn.text = "Speed ${speed.toInt()}x"
     }
 
     private val doSeek = Runnable {
@@ -341,8 +399,6 @@ class PlaybackActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> 30000L
             KeyEvent.KEYCODE_DPAD_UP -> 10 * 60000L
             KeyEvent.KEYCODE_DPAD_DOWN -> -10 * 60000L
-            KeyEvent.KEYCODE_MEDIA_REWIND -> -5 * 60000L
-            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> 5 * 60000L
             else -> 0L
         }
         if (delta != 0L) {
@@ -350,6 +406,22 @@ class PlaybackActivity : Activity() {
             return true
         }
         when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                if (event.action == KeyEvent.ACTION_UP) cycleSpeed()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                if (event.action == KeyEvent.ACTION_UP) { speed = 8f; cycleSpeed() }
+                return true
+            }
+            KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP, KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                if (event.action == KeyEvent.ACTION_UP) jumpEvent(1)
+                return true
+            }
+            KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                if (event.action == KeyEvent.ACTION_UP) jumpEvent(-1)
+                return true
+            }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER,
             KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_SPACE -> {
                 if (event.action == KeyEvent.ACTION_UP) togglePause()

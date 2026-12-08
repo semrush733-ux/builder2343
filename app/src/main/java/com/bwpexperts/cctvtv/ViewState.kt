@@ -133,7 +133,7 @@ class ViewState(
             return fromJson(null, count)
         }
 
-        // ---------- presets (saved layouts like "Raat", "Din")
+        // ---------- presets (saved layouts like "Night", "Day")
 
         private fun presets(c: Context, pid: String): JSONObject =
             try { JSONObject(prefs(c, pid).getString("presets", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }

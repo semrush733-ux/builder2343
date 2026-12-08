@@ -203,11 +203,11 @@ class MainActivity : Activity() {
             hint = "PIN"
         }
         val d = AlertDialog.Builder(this, dlgTheme)
-            .setTitle("Home CCTV · PIN daalein")
+            .setTitle("Home CCTV · Enter PIN")
             .setView(et)
             .setCancelable(false)
             .setPositiveButton("OK", null)
-            .setNegativeButton("Band karein") { _, _ -> finish() }
+            .setNegativeButton("Close app") { _, _ -> finish() }
             .create()
         d.setOnShowListener {
             d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -216,7 +216,7 @@ class MainActivity : Activity() {
                     onOk()
                 } else {
                     et.setText("")
-                    et.error = "Ghalat PIN"
+                    et.error = "Wrong PIN"
                 }
             }
         }
@@ -267,10 +267,10 @@ class MainActivity : Activity() {
         "vmd" -> "Motion"
         "linedetection" -> "Line crossing"
         "fielddetection" -> "Intrusion"
-        "regionentrance" -> "Area mein dakhil"
-        "regionexiting" -> "Area se bahar"
-        "shelteralarm" -> "Camera dhaka gaya"
-        "facedetection" -> "Chehra"
+        "regionentrance" -> "Area entry"
+        "regionexiting" -> "Area exit"
+        "shelteralarm" -> "Camera covered"
+        "facedetection" -> "Face"
         "pir", "pirmotion" -> "PIR"
         "videoloss" -> "Video loss"
         else -> null
@@ -286,8 +286,22 @@ class MainActivity : Activity() {
         if (now - (lastAlertAt[key] ?: 0L) < 15000) return
         lastAlertAt[key] = now
         EventLog.add(this, profile.id, cam, label)
-        showBanner("⚠  $label  ·  ${camLabel(cam)}", 0xE6F59E0B.toInt(), 6000)
+        val night = app.isNight(now)
+        showBanner("⚠  $label  ·  ${camLabel(cam)}", if (night) 0xE6DC2626.toInt() else 0xE6F59E0B.toInt(), 6000)
+        if (app.telegramReady && (!app.tgNightOnly || night)) sendTelegram(cam, label, withPhoto = label != "Video loss")
         if (label == "Video loss") return
+        if (night) {
+            if (app.nightAlarm) playAlarm()
+            if (app.nightFull && moveCam < 0) {
+                stopTour()
+                closePanel()
+                showFull(cam)
+                nightAuto = true
+                handler.removeCallbacks(nightReturn)
+                handler.postDelayed(nightReturn, 60000)
+                return
+            }
+        }
         if (!app.motionFocus || cam !in st.visible() || moveCam >= 0 || tourOn || current >= 0) return
         handler.removeCallbacks(alertEnd)
         handler.postDelayed(alertEnd, 30000)
@@ -302,6 +316,60 @@ class MainActivity : Activity() {
             lastFocusCam = cam
             rebuild()
         }
+    }
+
+    // ---------- night alarm + Telegram
+
+    private var nightAuto = false     // full screen was opened by a night alert
+    private val lastTelegram = HashMap<Int, Long>()
+
+    private val nightReturn = Runnable {
+        if (nightAuto && current >= 0 && started) {
+            nightAuto = false
+            backToGrid()
+        }
+    }
+
+    private fun playAlarm() {
+        try {
+            val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_ALARM, 100)
+            tg.startTone(android.media.ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 6000)
+            handler.postDelayed({ try { tg.release() } catch (_: Exception) {} }, 6500)
+        } catch (_: Exception) {
+            try {
+                val uri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM)
+                    ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                val r = android.media.RingtoneManager.getRingtone(this, uri)
+                r?.play()
+                handler.postDelayed({ try { r?.stop() } catch (_: Exception) {} }, 6000)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Snapshot + caption to the user's Telegram bot (at most once a minute per camera). */
+    private fun sendTelegram(cam: Int, label: String, withPhoto: Boolean) {
+        val now = System.currentTimeMillis()
+        if (now - (lastTelegram[cam] ?: 0L) < 60000) return
+        lastTelegram[cam] = now
+        val api = isapi
+        val a = app
+        val caption = "⚠ $label · ${camLabel(cam)}\n" +
+            SimpleDateFormat("dd MMM yyyy  HH:mm:ss", Locale.US).format(Date(now)) + " · ${profile.label}"
+        val ch = profile.ch(cam)
+        Thread {
+            val jpeg = if (withPhoto && api != null) try { api.snapshot(ch) } catch (_: Exception) { null } else null
+            try {
+                Telegram.sendPhoto(a.tgToken, a.tgChat, caption, jpeg)
+            } catch (e: Exception) {
+                handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+            }
+        }.start()
+    }
+
+    private fun sendTelegramText(text: String) {
+        val a = app
+        Thread { try { Telegram.sendMessage(a.tgToken, a.tgChat, text) } catch (_: Exception) {} }.start()
     }
 
     private val alertEnd = Runnable {
@@ -324,6 +392,8 @@ class MainActivity : Activity() {
         if (app.offlineAlert && gone.isNotEmpty()) {
             showBanner("⚠  Camera offline: " + gone.joinToString { camLabel(it) }, 0xE6DC2626.toInt(), 10000)
             gone.forEach { EventLog.add(this, profile.id, it, "Offline") }
+            if (app.telegramReady && (!app.tgNightOnly || app.isNight()))
+                sendTelegramText("⚠ Camera offline: " + gone.joinToString { camLabel(it) } + " · ${profile.label}")
         }
     }
 
@@ -348,10 +418,10 @@ class MainActivity : Activity() {
 
     private fun updateModeLabel() {
         val parts = ArrayList<String>()
-        parts.add(if (st.split > 0) "${st.split} box layout" else if (st.focus) "Bari screen layout" else "Grid layout")
+        parts.add(if (st.split > 0) "${st.split} box layout" else if (st.focus) "Large-view layout" else "Grid layout")
         if (st.hidden.isNotEmpty()) parts.add("${st.hidden.size} hidden")
         if (offline.isNotEmpty()) parts.add("${offline.size} offline")
-        if (moveCam >= 0) parts.add("MOVE: ${profile.names[moveCam]} → jagah chun kar OK")
+        if (moveCam >= 0) parts.add("MOVE: ${profile.names[moveCam]} → choose a place and press OK")
         modeLabel.text = parts.joinToString("  ·  ")
         modeLabel.setTextColor(if (moveCam >= 0) 0xFFF59E0B.toInt() else 0xFF9AA6B5.toInt())
     }
@@ -416,7 +486,7 @@ class MainActivity : Activity() {
             gridView.rowCount = 1
             gridView.addView(TextView(this).apply {
                 layoutParams = lp(0, 1, 0, 1)
-                text = "Koi camera nahi dikh raha.\n☰ Menu › Hidden cameras se wapas lao."
+                text = "No cameras to show.\nUse ☰ Menu › Show / hide cameras."
                 setTextColor(0xFF9AA6B5.toInt())
                 textSize = 18f
                 gravity = android.view.Gravity.CENTER
@@ -503,16 +573,16 @@ class MainActivity : Activity() {
         val labels = profile.names.indices.map { c ->
             val j = st.slots.indexOf(c)
             camLabel(c) + when {
-                j == slot -> "   ✓ yahan"
+                j == slot -> "   ✓ here"
                 j >= 0 -> "   (Box ${j + 1})"
                 c in st.hidden -> "   (hidden)"
                 else -> ""
             }
         }.toTypedArray()
         val items = labels.toMutableList()
-        if (st.slots.getOrNull(slot) ?: -1 >= 0) items.add("— Box khali karein")
+        if (st.slots.getOrNull(slot) ?: -1 >= 0) items.add("— Clear this box")
         AlertDialog.Builder(this, dlgTheme)
-            .setTitle("Box ${slot + 1} mein kaunsa camera?")
+            .setTitle("Box ${slot + 1}: which camera?")
             .setItems(items.toTypedArray()) { _, w ->
                 if (w < profile.names.size) st.putInSlot(slot, w) else st.slots[slot] = -1
                 st.save(this, profile.id)
@@ -592,7 +662,7 @@ class MainActivity : Activity() {
         moveCam = cam
         lastFocusCam = cam
         updateTileBadges()
-        toast("Arrow se nayi jagah par jayein aur OK dabayen. BACK = cancel")
+        toast("Move to the new position with the arrows and press OK. BACK = cancel")
     }
 
     private fun cancelMove() {
@@ -613,7 +683,7 @@ class MainActivity : Activity() {
         st.save(this, profile.id)
         if (lastFocusCam == cam) lastFocusCam = -1
         rebuild()
-        toast("${profile.names[cam]} hide ho gaya. Wapas lane ke liye Menu tile.")
+        toast("${profile.names[cam]} hidden. Bring it back from ☰ Menu › Show / hide cameras.")
     }
 
     private fun dialogItems(title: String, items: List<Pair<String, () -> Unit>>) {
@@ -639,27 +709,27 @@ class MainActivity : Activity() {
 
     private fun showCamMenu(cam: Int, slot: Int = -1) {
         val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add("Full screen dekhein" to { showFull(cam) })
+        items.add("Full screen" to { showFull(cam) })
         if (st.split > 0 && slot >= 0) {
-            items.add("Is box mein doosra camera" to { pickCameraForSlot(slot) })
-            if ((st.split == 6 || st.split == 8) && slot != 0) items.add("Bare box mein lagayen" to {
+            items.add("Change camera in this box" to { pickCameraForSlot(slot) })
+            if ((st.split == 6 || st.split == 8) && slot != 0) items.add("Move to the large box" to {
                 val big = st.slots[0]
                 st.slots[0] = cam
                 st.slots[slot] = big
                 st.save(this, profile.id)
                 rebuild()
             })
-            items.add("Jagah badlein (move)" to { startMove(cam) })
-            items.add("Box khali karein" to { st.slots[slot] = -1; st.save(this, profile.id); rebuild() })
+            items.add("Move" to { startMove(cam) })
+            items.add("Clear this box" to { st.slots[slot] = -1; st.save(this, profile.id); rebuild() })
         } else {
             val isBig = st.focus && st.mainOrFirst() == cam && st.visible().size >= 2
-            if (!isBig) items.add("Bari screen par lagayen" to { makeMain(cam) })
-            items.add("Jagah badlein (move)" to { startMove(cam) })
+            if (!isBig) items.add("Show large" to { makeMain(cam) })
+            items.add("Move" to { startMove(cam) })
         }
-        items.add("Snapshot (tasveer)" to { snapshot(cam) })
-        items.add("Recording dekhein" to { openPlayback(cam, -1L) })
-        items.add("Naam badlein" to { rename(cam) })
-        items.add("Hide karein" to { hideCam(cam) })
+        items.add("Snapshot" to { snapshot(cam) })
+        items.add("Recordings" to { openPlayback(cam, -1L) })
+        items.add("Rename" to { rename(cam) })
+        items.add("Hide" to { hideCam(cam) })
         dialogItems(camLabel(cam), items)
     }
 
@@ -677,36 +747,38 @@ class MainActivity : Activity() {
             menuItems.addView(tv)
         }
         add("▦", "Screen layout (1 / 4 / 6 / 8 / 9 / 16)") { showLayoutPicker() }
-        add("⟳", "Auto rotate (har ${app.tourSec} sec)") { startTour() }
+        add("⟳", "Auto rotate (every ${app.tourSec} sec)") { startTour() }
         add("★", "Layout presets") { showPresets() }
         add("▶", "Recording / Playback") { openPlayback(-1, -1L) }
         add("⚠", "Alerts list") { showEvents() }
-        add("◐", "Cameras dikhayen / chhupayen") { showUnhideDialog() }
+        add("◐", "Show / hide cameras") { showUnhideDialog() }
         add("◑", "Picture enhance: " + (if (app.enhance) "ON" else "OFF")) {
             app.enhance = !app.enhance
             Store.saveApp(this, app)
-            toast(if (app.enhance) "Picture enhance ON: contrast aur rang tez (sab boxes + full screen)" else "Picture enhance OFF")
+            toast(if (app.enhance) "Picture enhance ON: more contrast and colour (all boxes + full screen)" else "Picture enhance OFF")
             if (current >= 0) showFull(current) else rebuild()
         }
-        add("▣", "Bara box quality: " + (if (app.bigHd) "HD" else "Normal (halki, tez)")) {
+        add("▣", "Large box quality: " + (if (app.bigHd) "HD" else "Normal (light, smooth)")) {
             app.bigHd = !app.bigHd
             Store.saveApp(this, app)
-            toast(if (app.bigHd) "Bara box HD stream par" else "Bara box halki stream par: atkega nahi, tasveer thodi kam saaf")
+            toast(if (app.bigHd) "Large box uses the HD stream" else "Large box uses the light stream: smoother, slightly less sharp")
             rebuild()
         }
-        add("HD", "Sab boxes HD quality: " + (if (app.hdGrid) "ON" else "OFF")) {
+        add("HD", "HD in all boxes: " + (if (app.hdGrid) "ON" else "OFF")) {
             app.hdGrid = !app.hdGrid
             Store.saveApp(this, app)
-            toast(if (app.hdGrid) "Har box mein HD stream. Agar TV atkay to OFF kar dein." else "Chhote box halki stream par (tez chalegi)")
+            toast(if (app.hdGrid) "HD stream in every box. If the TV stutters, turn this OFF." else "Small boxes use the light stream (smoother)")
             rebuild()
         }
-        add("↻", "Sab cameras refresh") { subFailed.clear(); rebuild() }
+        add("↻", "Refresh all cameras") { subFailed.clear(); rebuild() }
         add("ℹ", "NVR status (HDD, model)") { showNvrInfo() }
         val profiles = Store.profiles(this)
-        if (profiles.size > 1) add("⇄", "NVR badlein (${profile.label})") { switchNvr(profiles) }
-        if (app.pin.isNotEmpty()) add("■", "Abhi lock karein") { lockNow() }
+        if (profiles.size > 1) add("⇄", "Switch NVR (${profile.label})") { switchNvr(profiles) }
+        if (app.pin.isNotEmpty()) add("■", "Lock now") { lockNow() }
+        add("☾", "Night mode ${app.nightStart}–${app.nightEnd}" + (if (app.isNight()) "  (now ON)" else "") +
+            (if (app.telegramReady) "  ·  Telegram ON" else "")) { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
-        add("✕", "Menu band karein") { }
+        add("✕", "Close menu") { }
         // keep the remote inside the menu while it is open
         for (i in 0 until menuItems.childCount) {
             val v = menuItems.getChildAt(i)
@@ -727,14 +799,14 @@ class MainActivity : Activity() {
 
     private fun showLayoutPicker() {
         val opts = listOf(
-            Triple("Auto · sab cameras barabar", 0, false),
-            Triple("Auto · ek bara + baaqi chhote", 0, true),
-            Triple("1 box (ek camera)", 1, false),
-            Triple("4 box (2×2)", 4, false),
-            Triple("6 box (1 bara + 5)", 6, false),
-            Triple("8 box (1 bara + 7)", 8, false),
-            Triple("9 box (3×3)", 9, false),
-            Triple("16 box (4×4)", 16, false)
+            Triple("Auto · all cameras equal", 0, false),
+            Triple("Auto · one large + small ones", 0, true),
+            Triple("1 box (single camera)", 1, false),
+            Triple("4 boxes (2×2)", 4, false),
+            Triple("6 boxes (1 large + 5)", 6, false),
+            Triple("8 boxes (1 large + 7)", 8, false),
+            Triple("9 boxes (3×3)", 9, false),
+            Triple("16 boxes (4×4)", 16, false)
         )
         val labels = opts.map { (l, n, f) ->
             val cur = if (n == 0) st.split == 0 && st.focus == f else st.split == n
@@ -747,7 +819,7 @@ class MainActivity : Activity() {
                 if (n == 0) { st.split = 0; st.focus = f } else st.applySplit(n)
                 st.save(this, profile.id)
                 rebuild()
-                if (n > 0) toast("Box par OK = full screen · OK daba kar rakhein = box mein camera badlein")
+                if (n > 0) toast("OK on a box = full screen · hold OK = change the camera in that box")
             }
             .setNegativeButton("Cancel", null)
             .show()
@@ -762,25 +834,25 @@ class MainActivity : Activity() {
     private fun showNvrInfo() {
         val api = isapi ?: return
         val total = profile.names.size
-        Toast.makeText(this, "NVR se maloomat la raha hoon…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Loading NVR information…", Toast.LENGTH_SHORT).show()
         Thread {
             val sb = StringBuilder()
             try {
                 val x = api.getText("/ISAPI/System/deviceInfo")
                 sb.append("Model:  ${Isapi.tag(x, "model") ?: "-"}\n")
-                sb.append("Naam:  ${Isapi.tag(x, "deviceName") ?: "-"}\n")
+                sb.append("Name:  ${Isapi.tag(x, "deviceName") ?: "-"}\n")
                 sb.append("Firmware:  ${Isapi.tag(x, "firmwareVersion") ?: "-"} ${Isapi.tag(x, "firmwareReleasedDate") ?: ""}\n")
                 sb.append("Serial:  ${Isapi.tag(x, "serialNumber") ?: "-"}\n")
             } catch (e: Exception) {
-                sb.append("Device info nahi mili (${e.message})\n")
+                sb.append("Device info not available (${e.message})\n")
             }
             sb.append("\nCameras:  ${total - offline.size} / $total online\n")
             try {
                 val hdds = hddList(api)
-                if (hdds.isEmpty()) sb.append("\nHDD:  koi hard disk nahi mili\n")
+                if (hdds.isEmpty()) sb.append("\nHDD:  no hard disk found\n")
                 hdds.forEach { sb.append("\n$it") }
             } catch (e: Exception) {
-                sb.append("\nHDD info nahi mili (${e.message})\n")
+                sb.append("\nHDD info not available (${e.message})\n")
             }
             handler.post {
                 AlertDialog.Builder(this, dlgTheme)
@@ -801,7 +873,7 @@ class MainActivity : Activity() {
             val cap = (Isapi.tag(b, "capacity")?.toLongOrNull() ?: 0L) / 1024
             val free = (Isapi.tag(b, "freeSpace")?.toLongOrNull() ?: 0L) / 1024
             val ok = status.lowercase() in listOf("ok", "idle", "standby", "normal")
-            (if (ok) "✓" else "⚠") + "  HDD $id:  $status  ·  $cap GB  ·  khali $free GB"
+            (if (ok) "✓" else "⚠") + "  HDD $id:  $status  ·  $cap GB  ·  free $free GB"
         }
     }
 
@@ -811,7 +883,7 @@ class MainActivity : Activity() {
             try {
                 val bad = hddList(api).filter { it.startsWith("⚠") }
                 if (bad.isNotEmpty()) handler.post {
-                    showBanner("NVR hard disk mein masla:  " + bad.first().removePrefix("⚠").trim(), 0xE6DC2626.toInt(), 15000)
+                    showBanner("NVR hard disk problem:  " + bad.first().removePrefix("⚠").trim(), 0xE6DC2626.toInt(), 15000)
                 }
             } catch (_: Exception) {
             }
@@ -820,7 +892,7 @@ class MainActivity : Activity() {
 
     private fun switchNvr(profiles: List<NvrProfile>) {
         val labels = profiles.map { "${it.label} · ${it.ip}" }
-        dialogItems("Kaunsa NVR?", labels.mapIndexed { i, l ->
+        dialogItems("Which NVR?", labels.mapIndexed { i, l ->
             l to {
                 Store.setActive(this, i)
                 // restart the screen with the other NVR (PIN stays unlocked)
@@ -835,7 +907,7 @@ class MainActivity : Activity() {
         val labels = all.map { camLabel(it) }.toTypedArray()
         val checked = all.map { it !in st.hidden }.toBooleanArray()
         AlertDialog.Builder(this, dlgTheme)
-            .setTitle("Kaunse cameras dikhane hain?")
+            .setTitle("Which cameras to show?")
             .setMultiChoiceItems(labels, checked) { _, w, isChecked -> checked[w] = isChecked }
             .setPositiveButton("Save") { _, _ ->
                 st.hidden.clear()
@@ -850,16 +922,16 @@ class MainActivity : Activity() {
     private fun showPresets() {
         val names = ViewState.presetNames(this, profile.id)
         val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add("+ Mojooda layout save karein" to {
-            askText("Preset ka naam (jaise Raat, Din)", "") { n ->
+        items.add("+ Save current layout" to {
+            askText("Preset name (e.g. Night, Day)", "") { n ->
                 ViewState.savePreset(this, profile.id, n, st)
-                toast("\"$n\" save ho gaya")
+                toast("\"$n\" saved")
             }
         })
         names.forEach { n ->
             items.add("▶  $n" to {
                 dialogItems(n, listOf(
-                    "Yeh layout lagayen" to {
+                    "Apply this layout" to {
                         ViewState.loadPreset(this, profile.id, n, profile.names.size)?.let {
                             st = it
                             st.save(this, profile.id)
@@ -867,7 +939,7 @@ class MainActivity : Activity() {
                         }
                         Unit
                     },
-                    "Delete karein" to { ViewState.deletePreset(this, profile.id, n) }
+                    "Delete" to { ViewState.deletePreset(this, profile.id, n) }
                 ))
             })
         }
@@ -877,19 +949,19 @@ class MainActivity : Activity() {
     private fun showEvents() {
         val ev = EventLog.list(this, profile.id)
         if (ev.isEmpty()) {
-            toast("Abhi tak koi alert nahi aaya. App chalti rahe to NVR ke motion alerts yahan aayenge.")
+            toast("No alerts yet. While the app is running, NVR motion alerts will appear here.")
             return
         }
         val fmt = SimpleDateFormat("dd MMM  HH:mm:ss", Locale.US)
         val labels = ev.map { "${fmt.format(Date(it.time))}   ${it.type}  ·  ${camLabel(it.cam)}" }.toTypedArray()
         AlertDialog.Builder(this, dlgTheme)
-            .setTitle("Alerts (click = recording)")
+            .setTitle("Alerts (select = open recording)")
             .setItems(labels) { _, w ->
                 val e = ev[w]
                 if (e.cam in profile.names.indices) openPlayback(e.cam, e.time - 20000)
             }
-            .setNeutralButton("List saaf karein") { _, _ -> EventLog.clear(this, profile.id) }
-            .setNegativeButton("Band", null)
+            .setNeutralButton("Clear list") { _, _ -> EventLog.clear(this, profile.id) }
+            .setNegativeButton("Close", null)
             .show()
     }
 
@@ -899,7 +971,7 @@ class MainActivity : Activity() {
     }
 
     private fun rename(cam: Int) {
-        askText("Naya naam · D${cam + 1}", profile.names[cam]) { n ->
+        askText("New name · D${cam + 1}", profile.names[cam]) { n ->
             profile.names[cam] = n
             Store.updateActive(this, profile)
             if (current == cam) fullTitle.text = "D${cam + 1}  ·  $n"
@@ -907,38 +979,38 @@ class MainActivity : Activity() {
             val api = isapi ?: return@askText
             Thread {
                 val ok = try { api.rename(profile.ch(cam), n); true } catch (_: Exception) { false }
-                handler.post { toast(if (ok) "Naam app aur NVR dono mein badal gaya" else "App mein naam badal gaya (NVR ne qubool nahi kiya)") }
+                handler.post { toast(if (ok) "Renamed in the app and on the NVR" else "Renamed in the app (the NVR did not accept the change)") }
             }.start()
         }
     }
 
     private fun snapshot(cam: Int) {
         val api = isapi ?: return
-        Toast.makeText(this, "Snapshot le raha hoon…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Taking snapshot…", Toast.LENGTH_SHORT).show()
         Thread {
             try {
                 val bytes = api.snapshot(profile.ch(cam))
                 val f = Snapshots.save(this, bytes, "D${cam + 1}")
                 handler.post { askShare(f) }
             } catch (e: Exception) {
-                handler.post { toast("Snapshot nahi mila: ${e.message}") }
+                handler.post { toast("Snapshot failed: ${e.message}") }
             }
         }.start()
     }
 
     private fun askShare(f: File) {
         AlertDialog.Builder(this, dlgTheme)
-            .setTitle("Snapshot save ho gaya")
-            .setMessage("Gallery › Pictures › HomeCCTV mein bhi save hai.")
+            .setTitle("Snapshot saved")
+            .setMessage("Also saved in Gallery › Pictures › HomeCCTV.")
             .setPositiveButton("Share / WhatsApp") { _, _ ->
                 try {
                     val uri = FileProvider.getUriForFile(this, "$packageName.files", f)
                     val i = Intent(Intent.ACTION_SEND).setType("image/jpeg")
                         .putExtra(Intent.EXTRA_STREAM, uri)
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    openOwn(Intent.createChooser(i, "Snapshot bhejein"))
+                    openOwn(Intent.createChooser(i, "Send snapshot"))
                 } catch (_: Exception) {
-                    toast("Is device par share ki app nahi mili")
+                    toast("No sharing app found on this device")
                 }
             }
             .setNegativeButton("OK", null)
@@ -1053,7 +1125,7 @@ class MainActivity : Activity() {
                             status.text = "Connecting…"
                             handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false, hd = !useSub) }
                         } else {
-                            status.text = "No signal · dobara koshish…"
+                            status.text = "No signal · retrying…"
                             status.visibility = View.VISIBLE
                             handler.postDelayed({
                                 if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
@@ -1091,7 +1163,7 @@ class MainActivity : Activity() {
         fullView.visibility = View.VISIBLE
         resetZoom()
         fullTitle.text = "D${cam + 1}  ·  ${profile.names[cam]}"
-        fullHint.text = "◀ ▶ camera badlein   ·   OK daba kar rakhein = menu (zoom, snapshot, recording)   ·   BACK = grid"
+        fullHint.text = "◀ ▶ change camera   ·   hold OK = menu (zoom, snapshot, recordings)   ·   BACK = grid"
         val mp = MediaPlayer(vlc)
         mp.attachViews(fullVideo, null, false, true)
         mp.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
@@ -1134,19 +1206,19 @@ class MainActivity : Activity() {
         val cam = current
         if (cam < 0) return
         val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add("Zoom (arrows = hilayen, OK = aur zoom)" to {
+        items.add("Zoom (arrows = move, OK = zoom more)" to {
             zoomMode = true
             setZoom(2f)
-            fullHint.text = "ZOOM  ·  arrows = hilayen  ·  OK = aur zoom  ·  BACK = zoom band"
+            fullHint.text = "ZOOM  ·  arrows = move  ·  OK = zoom more  ·  BACK = exit zoom"
         })
-        items.add("Snapshot (tasveer)" to { snapshot(cam) })
-        items.add((if (audioOn) "Awaaz band karein" else "Awaaz on karein") to {
+        items.add("Snapshot" to { snapshot(cam) })
+        items.add((if (audioOn) "Mute sound" else "Sound on") to {
             audioOn = !audioOn
             fullPlayer?.volume = if (audioOn) 100 else 0
         })
-        items.add("Is camera ki recording" to { openPlayback(cam, System.currentTimeMillis() - 10 * 60000L) })
-        items.add("Bari screen par lagayen (grid mein)" to { makeMain(cam); toast("Grid mein yeh camera bada dikhega") })
-        items.add("Naam badlein" to { rename(cam) })
+        items.add("Recordings of this camera" to { openPlayback(cam, System.currentTimeMillis() - 10 * 60000L) })
+        items.add("Show large in the grid" to { makeMain(cam); toast("This camera will show large in the grid") })
+        items.add("Rename" to { rename(cam) })
         dialogItems(camLabel(cam), items)
     }
 
@@ -1193,7 +1265,7 @@ class MainActivity : Activity() {
         if (list.isEmpty()) return
         tourOn = true
         showFull(list[0])
-        showBanner("Auto rotate: har ${app.tourSec} sec  ·  koi bhi button = band", 0xE63B9CFF.toInt(), 4000)
+        showBanner("Auto rotate: every ${app.tourSec} sec  ·  any button = stop", 0xE63B9CFF.toInt(), 4000)
         handler.removeCallbacks(tourStep)
         handler.postDelayed(tourStep, app.tourSec * 1000L)
     }
@@ -1223,12 +1295,17 @@ class MainActivity : Activity() {
     // ================================================================ remote keys
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && nightAuto) {
+            // someone is watching: stay on this camera
+            nightAuto = false
+            handler.removeCallbacks(nightReturn)
+        }
         if (tourOn && event.action == KeyEvent.ACTION_DOWN &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN &&
             event.keyCode != KeyEvent.KEYCODE_VOLUME_MUTE
         ) {
             stopTour()
-            showBanner("Auto rotate band", 0xE63B9CFF.toInt(), 2500)
+            showBanner("Auto rotate stopped", 0xE63B9CFF.toInt(), 2500)
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -1273,7 +1350,7 @@ class MainActivity : Activity() {
             menuPanel.visibility == View.VISIBLE -> closePanel()
             current >= 0 && (zoomMode || zoom > 1f) -> {
                 resetZoom()
-                fullHint.text = "◀ ▶ camera badlein   ·   OK daba kar rakhein = menu   ·   BACK = grid"
+                fullHint.text = "◀ ▶ change camera   ·   hold OK = menu   ·   BACK = grid"
             }
             current >= 0 -> backToGrid()
             moveCam >= 0 -> cancelMove()

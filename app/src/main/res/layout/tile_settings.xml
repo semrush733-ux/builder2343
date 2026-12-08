@@ -13,7 +13,7 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:lineSpacingExtra="4dp"
-        android:text="⚙  Menu\n\nAuto rotate · Presets\nAlerts · Recording\nHidden · Settings\n\nCamera par OK daba kar rakhein\n= move · bari screen · hide"
+        android:text="⚙  Menu\n\nAuto rotate · Presets\nAlerts · Recording\nHidden · Settings\n\nHold OK on a camera\n= move · large view · hide"
         android:textColor="@color/muted"
         android:textSize="13sp" />
 </FrameLayout>

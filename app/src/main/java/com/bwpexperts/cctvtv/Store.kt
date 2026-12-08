@@ -83,8 +83,36 @@ data class AppSettings(
     var autoStart: Boolean = false,
     var hdGrid: Boolean = false,   // main (HD) stream in every box
     var enhance: Boolean = true,   // contrast + colour boost (GPU)
-    var bigHd: Boolean = true      // big box uses the HD main stream
-)
+    var bigHd: Boolean = true,     // big box uses the HD main stream
+    var tgOn: Boolean = false,     // Telegram alerts
+    var tgToken: String = "",
+    var tgChat: String = "",
+    var tgNightOnly: Boolean = false,
+    var nightStart: String = "23:00",
+    var nightEnd: String = "06:00",
+    var nightAlarm: Boolean = true, // alarm sound on the TV at night
+    var nightFull: Boolean = true   // camera goes full screen at night
+) {
+    private fun mins(t: String): Int? {
+        val p = t.trim().split(":")
+        val h = p.getOrNull(0)?.toIntOrNull() ?: return null
+        val m = p.getOrNull(1)?.toIntOrNull() ?: 0
+        return if (h in 0..23 && m in 0..59) h * 60 + m else null
+    }
+
+    fun validTime(t: String) = mins(t) != null
+
+    /** Inside the night hours (works across midnight, e.g. 23:00 - 06:00). */
+    fun isNight(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val s = mins(nightStart) ?: return false
+        val e = mins(nightEnd) ?: return false
+        val c = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val n = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE)
+        return if (s <= e) n in s until e else n >= s || n < e
+    }
+
+    val telegramReady get() = tgOn && tgToken.isNotBlank() && tgChat.isNotBlank()
+}
 
 object Store {
     private const val P = "store"
@@ -105,7 +133,7 @@ object Store {
             ?.split("\n")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toMutableList()
             ?: NvrProfile.DEFAULT_NAMES.toMutableList()
         val p = NvrProfile(
-            "home", "Ghar",
+            "home", "Home",
             old.getString("ip", "192.168.1.16") ?: "",
             old.getInt("port", 554), 80,
             old.getString("user", "admin") ?: "",
@@ -152,7 +180,15 @@ object Store {
             autoStart = sp.getBoolean("autoStart", oldAuto),
             hdGrid = sp.getBoolean("hdGrid", false),
             enhance = sp.getBoolean("enhance", true),
-            bigHd = sp.getBoolean("bigHd", true)
+            bigHd = sp.getBoolean("bigHd", true),
+            tgOn = sp.getBoolean("tgOn", false),
+            tgToken = sp.getString("tgToken", "") ?: "",
+            tgChat = sp.getString("tgChat", "") ?: "",
+            tgNightOnly = sp.getBoolean("tgNightOnly", false),
+            nightStart = sp.getString("nightStart", "23:00") ?: "23:00",
+            nightEnd = sp.getString("nightEnd", "06:00") ?: "06:00",
+            nightAlarm = sp.getBoolean("nightAlarm", true),
+            nightFull = sp.getBoolean("nightFull", true)
         )
     }
 
@@ -166,6 +202,14 @@ object Store {
             .putBoolean("hdGrid", a.hdGrid)
             .putBoolean("enhance", a.enhance)
             .putBoolean("bigHd", a.bigHd)
+            .putBoolean("tgOn", a.tgOn)
+            .putString("tgToken", a.tgToken)
+            .putString("tgChat", a.tgChat)
+            .putBoolean("tgNightOnly", a.tgNightOnly)
+            .putString("nightStart", a.nightStart)
+            .putString("nightEnd", a.nightEnd)
+            .putBoolean("nightAlarm", a.nightAlarm)
+            .putBoolean("nightFull", a.nightFull)
             .apply()
     }
 }

@@ -82,7 +82,7 @@ class Isapi(private val p: NvrProfile) {
         val code = c.responseCode
         if (code !in 200..299) {
             c.disconnect()
-            throw IOException(if (code == 401) "Username ya password ghalat" else "HTTP $code")
+            throw IOException(if (code == 401) "Wrong username or password" else "HTTP $code")
         }
         return c
     }
