@@ -102,6 +102,7 @@ data class AppSettings(
     var tgOn: Boolean = false,     // Telegram alerts
     var tgToken: String = "",
     var tgChat: String = "",
+    var tgRelay: String = "",       // Telegram relay address (blank = api.telegram.org)
     var tgNightOnly: Boolean = false,
     var nightStart: String = "23:00",
     var nightEnd: String = "06:00",
@@ -219,6 +220,7 @@ object Store {
             tgOn = sp.getBoolean("tgOn", false),
             tgToken = sp.getString("tgToken", "") ?: "",
             tgChat = sp.getString("tgChat", "") ?: "",
+            tgRelay = sp.getString("tgRelay", "") ?: "",
             tgNightOnly = sp.getBoolean("tgNightOnly", false),
             nightStart = sp.getString("nightStart", "23:00") ?: "23:00",
             nightEnd = sp.getString("nightEnd", "06:00") ?: "06:00",
@@ -245,6 +247,7 @@ object Store {
             .putBoolean("tgOn", a.tgOn)
             .putString("tgToken", a.tgToken)
             .putString("tgChat", a.tgChat)
+            .putString("tgRelay", a.tgRelay)
             .putBoolean("tgNightOnly", a.tgNightOnly)
             .putString("nightStart", a.nightStart)
             .putString("nightEnd", a.nightEnd)

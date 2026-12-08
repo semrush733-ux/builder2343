@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         if (started) return
         started = true
         st = ViewState.load(this, profile.id, profile.names.size)
+        Telegram.configure(app)
         nvrLabel.text = "${profile.label.ifBlank { "NVR" }} · ${profile.ip}"
         isapi = Isapi(profile)
         libVlc = LibVLC(this, arrayListOf("--rtsp-tcp", "--network-caching=400"))

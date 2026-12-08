@@ -23,6 +23,7 @@ class TelegramBot(
         t = Thread {
             while (running) {
                 val a = Store.app(ctx)
+                Telegram.configure(a)
                 if (!a.telegramReady) {
                     sleep(30000)
                     continue

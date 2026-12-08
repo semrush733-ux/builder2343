@@ -200,6 +200,9 @@
         <TextView style="@style/Label" android:text="Chat ID" />
         <EditText android:id="@+id/tgChat" style="@style/Field" android:inputType="text" />
 
+        <TextView style="@style/Label" android:text="Telegram relay address (only if Telegram is blocked, e.g. https://tg.yourdomain.com · leave empty for direct)" />
+        <EditText android:id="@+id/tgRelay" style="@style/Field" android:inputType="textUri" />
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

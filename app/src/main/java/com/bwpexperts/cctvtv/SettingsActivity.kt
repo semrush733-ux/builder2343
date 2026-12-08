@@ -42,6 +42,7 @@ class SettingsActivity : Activity() {
     private lateinit var tgOn: CheckBox
     private lateinit var tgToken: EditText
     private lateinit var tgChat: EditText
+    private lateinit var tgRelay: EditText
     private lateinit var tgNightOnly: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,6 +69,7 @@ class SettingsActivity : Activity() {
         tgOn = findViewById(R.id.tgOn)
         tgToken = findViewById(R.id.tgToken)
         tgChat = findViewById(R.id.tgChat)
+        tgRelay = findViewById(R.id.tgRelay)
         tgNightOnly = findViewById(R.id.tgNightOnly)
         camPass = findViewById(R.id.camPass)
         summaryOn = findViewById(R.id.summaryOn)
@@ -92,6 +94,7 @@ class SettingsActivity : Activity() {
         tgOn.isChecked = a.tgOn
         tgToken.setText(a.tgToken)
         tgChat.setText(a.tgChat)
+        tgRelay.setText(a.tgRelay)
         tgNightOnly.isChecked = a.tgNightOnly
         summaryOn.isChecked = a.summaryOn
         summaryTime.setText(a.summaryTime)
@@ -272,6 +275,7 @@ class SettingsActivity : Activity() {
     private fun findChatId() {
         val token = tgToken.text.toString().trim()
         if (token.isEmpty()) { toast("Enter the bot token first"); return }
+        Telegram.base = Telegram.normalize(tgRelay.text.toString())
         toast("Looking for your chat ID…")
         Thread {
             val r = try { Telegram.findChatId(token) ?: "" } catch (e: Exception) { "!" + (e.message ?: "error") }
@@ -289,6 +293,7 @@ class SettingsActivity : Activity() {
         val token = tgToken.text.toString().trim()
         val chat = tgChat.text.toString().trim()
         if (token.isEmpty() || chat.isEmpty()) { toast("Enter the bot token and chat ID first"); return }
+        Telegram.base = Telegram.normalize(tgRelay.text.toString())
         Thread {
             val err = try {
                 Telegram.sendMessage(token, chat, "✅ Home CCTV is connected. Camera alerts will arrive here.")
@@ -342,6 +347,7 @@ class SettingsActivity : Activity() {
                 tgOn = tgOn.isChecked,
                 tgToken = tgToken.text.toString().trim(),
                 tgChat = tgChat.text.toString().trim(),
+                tgRelay = tgRelay.text.toString().trim(),
                 tgNightOnly = tgNightOnly.isChecked,
                 summaryOn = summaryOn.isChecked,
                 summaryTime = sumT,
