@@ -102,6 +102,64 @@ class Isapi(private val p: NvrProfile) {
         try { return c.inputStream.bufferedReader().readText() } finally { c.disconnect() }
     }
 
+    fun postText(path: String, xml: String): String {
+        val c = connect("POST", path, xml.toByteArray(Charsets.UTF_8), 20000)
+        try { return c.inputStream.bufferedReader().readText() } finally { c.disconnect() }
+    }
+
+    /** Days of a month that have recordings for channel [ch]. */
+    fun recordDays(ch: Int, year: Int, month: Int): List<Int> {
+        val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><trackDailyParam>" +
+            "<year>$year</year><monthOfYear>$month</monthOfYear></trackDailyParam>"
+        val x = postText("/ISAPI/ContentMgmt/record/tracks/${ch * 100 + 1}/dailyDistribution", body)
+        return blocks(x, "day").mapNotNull { b ->
+            val d = (tag(b, "dayOfMonth") ?: tag(b, "id"))?.toIntOrNull() ?: return@mapNotNull null
+            if (tag(b, "record").equals("true", true)) d else null
+        }.distinct().sorted()
+    }
+
+    data class Segment(val start: Long, val end: Long, val type: String)
+
+    private val isoFmt = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US)
+
+    private fun parseTime(t: String?): Long? =
+        try { if (t == null || t.length < 19) null else isoFmt.parse(t.substring(0, 19))?.time } catch (_: Exception) { null }
+
+    /** Recorded pieces of channel [ch] between two local times (NVR uses its own local time). */
+    fun searchSegments(ch: Int, from: Long, to: Long): List<Segment> {
+        val out = ArrayList<Segment>()
+        var pos = 0
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US)
+        while (pos < 2000) {
+            val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription>" +
+                "<searchID>${java.util.UUID.randomUUID().toString().uppercase()}</searchID>" +
+                "<trackList><trackID>${ch * 100 + 1}</trackID></trackList>" +
+                "<timeSpanList><timeSpan><startTime>${f.format(java.util.Date(from))}</startTime>" +
+                "<endTime>${f.format(java.util.Date(to))}</endTime></timeSpan></timeSpanList>" +
+                "<maxResults>100</maxResults><searchResultPostion>$pos</searchResultPostion>" +
+                "<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>" +
+                "</CMSearchDescription>"
+            val x = postText("/ISAPI/ContentMgmt/search", body)
+            val items = blocks(x, "searchMatchItem")
+            items.forEach { b ->
+                val st = parseTime(tag(b, "startTime")) ?: return@forEach
+                val en = parseTime(tag(b, "endTime")) ?: st
+                val meta = tag(b, "metadataDescriptor") ?: ""
+                val type = when {
+                    meta.contains("motion", true) || meta.contains("VMD", true) -> "Motion"
+                    meta.contains("alarm", true) -> "Alarm"
+                    meta.contains("smart", true) || meta.contains("line", true) || meta.contains("field", true) -> "Smart event"
+                    else -> "Recording"
+                }
+                out.add(Segment(st, en, type))
+            }
+            val status = tag(x, "responseStatusStrg") ?: ""
+            if (items.isEmpty() || !status.equals("MORE", true)) break
+            pos += items.size
+        }
+        return out.sortedBy { it.start }
+    }
+
     /** IP cameras added to the NVR (D1, D2, ...). */
     fun channels(): List<Channel> {
         val x = getText("/ISAPI/ContentMgmt/InputProxy/channels")

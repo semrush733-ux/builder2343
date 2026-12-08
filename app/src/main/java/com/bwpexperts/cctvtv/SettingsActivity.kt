@@ -175,8 +175,11 @@ class SettingsActivity : Activity() {
         profiles[active] = p
         Store.saveProfiles(this, profiles)
         Store.setActive(this, active)
+        val oldApp = Store.app(this)
         Store.saveApp(
             this, AppSettings(
+                hdGrid = oldApp.hdGrid,
+                enhance = oldApp.enhance,
                 pin = pinText,
                 tourSec = tourSec.text.toString().trim().toIntOrNull() ?: 15,
                 motionFocus = motionFocus.isChecked,

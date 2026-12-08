@@ -80,7 +80,9 @@ data class AppSettings(
     var tourSec: Int = 15,
     var motionFocus: Boolean = true,
     var offlineAlert: Boolean = true,
-    var autoStart: Boolean = false
+    var autoStart: Boolean = false,
+    var hdGrid: Boolean = false,   // main (HD) stream in every box
+    var enhance: Boolean = false   // sharpen + colour boost on big / full screen video
 )
 
 object Store {
@@ -146,7 +148,9 @@ object Store {
             tourSec = sp.getInt("tourSec", 15),
             motionFocus = sp.getBoolean("motionFocus", true),
             offlineAlert = sp.getBoolean("offlineAlert", true),
-            autoStart = sp.getBoolean("autoStart", oldAuto)
+            autoStart = sp.getBoolean("autoStart", oldAuto),
+            hdGrid = sp.getBoolean("hdGrid", false),
+            enhance = sp.getBoolean("enhance", false)
         )
     }
 
@@ -157,6 +161,8 @@ object Store {
             .putBoolean("motionFocus", a.motionFocus)
             .putBoolean("offlineAlert", a.offlineAlert)
             .putBoolean("autoStart", a.autoStart)
+            .putBoolean("hdGrid", a.hdGrid)
+            .putBoolean("enhance", a.enhance)
             .apply()
     }
 }

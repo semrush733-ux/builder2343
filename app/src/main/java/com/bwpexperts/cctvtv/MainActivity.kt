@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.GridLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
     private var libVlc: LibVLC? = null
     private val gridPlayers = ArrayList<MediaPlayer>()
 
-    private class Tile(val cam: Int, val view: View, val video: VLCVideoLayout, val sub: Boolean)
+    private class Tile(val cam: Int, val view: View, val video: VLCVideoLayout, val sub: Boolean, val slot: Int)
     private val camTiles = ArrayList<Tile>()
     private var settingsTile: View? = null
 
@@ -65,6 +66,9 @@ class MainActivity : Activity() {
     private lateinit var nvrLabel: TextView
     private lateinit var modeLabel: TextView
     private lateinit var banner: TextView
+    private lateinit var menuPanel: View
+    private lateinit var menuItems: LinearLayout
+    private lateinit var menuBtn: TextView
 
     private var fullPlayer: MediaPlayer? = null
     private var current = -1          // camera full screen, -1 = grid
@@ -97,6 +101,10 @@ class MainActivity : Activity() {
         nvrLabel = findViewById(R.id.nvr)
         modeLabel = findViewById(R.id.modeLabel)
         banner = findViewById(R.id.banner)
+        menuPanel = findViewById(R.id.menuPanel)
+        menuItems = findViewById(R.id.menuItems)
+        menuBtn = findViewById(R.id.menuBtn)
+        menuBtn.setOnClickListener { openPanel() }
 
         fullView.setOnClickListener {
             when {
@@ -163,6 +171,10 @@ class MainActivity : Activity() {
     override fun onStop() {
         super.onStop()
         if (!ownNav) unlocked = false
+        stopAll()
+    }
+
+    private fun stopAll() {
         if (!started) return
         started = false
         tourOn = false
@@ -215,6 +227,7 @@ class MainActivity : Activity() {
 
     private fun startMonitors() {
         val api = isapi ?: return
+        checkHdd()
         monitor = AlertMonitor(api) { ids, type -> handler.post { onAlert(ids, type) } }.also { it.start() }
         statusRunning = true
         statusThread = Thread {
@@ -278,6 +291,12 @@ class MainActivity : Activity() {
         if (!app.motionFocus || cam !in st.visible() || moveCam >= 0 || tourOn || current >= 0) return
         handler.removeCallbacks(alertEnd)
         handler.postDelayed(alertEnd, 30000)
+        if (st.split > 0) {
+            // fixed boxes: only mark the box red
+            alertCam = cam
+            updateTileBadges()
+            return
+        }
         if (alertCam != cam) {
             alertCam = cam
             lastFocusCam = cam
@@ -288,7 +307,9 @@ class MainActivity : Activity() {
     private val alertEnd = Runnable {
         if (alertCam >= 0) {
             alertCam = -1
-            if (current < 0 && started) rebuild()
+            if (current < 0 && started) {
+                if (st.split > 0) updateTileBadges() else rebuild()
+            }
         }
     }
 
@@ -327,7 +348,7 @@ class MainActivity : Activity() {
 
     private fun updateModeLabel() {
         val parts = ArrayList<String>()
-        parts.add(if (st.focus) "Bari screen layout" else "Grid layout")
+        parts.add(if (st.split > 0) "${st.split} box layout" else if (st.focus) "Bari screen layout" else "Grid layout")
         if (st.hidden.isNotEmpty()) parts.add("${st.hidden.size} hidden")
         if (offline.isNotEmpty()) parts.add("${offline.size} offline")
         if (moveCam >= 0) parts.add("MOVE: ${profile.names[moveCam]} → jagah chun kar OK")
@@ -348,71 +369,175 @@ class MainActivity : Activity() {
         gridView.removeAllViews()
         camTiles.clear()
         settingsTile = null
-        val list = st.displayList(alertCam)
-        val focusLayout = list.size >= 2 && (st.focus || alertCam in st.visible())
+        if (st.split > 0) {
+            buildSplit()
+        } else {
+            buildAuto()
+        }
+        val want = if (moveCam >= 0) moveCam else lastFocusCam
+        (camTiles.firstOrNull { it.cam == want }?.view ?: camTiles.firstOrNull()?.view ?: gridView.getChildAt(0))?.requestFocus()
+    }
 
+    /** Cells of a Hikvision style split: (row, rowSpan, col, colSpan), grid size k x k. */
+    private fun splitCells(n: Int): Pair<Int, List<IntArray>> = when (n) {
+        1 -> 1 to listOf(intArrayOf(0, 1, 0, 1))
+        6 -> 3 to listOf(
+            intArrayOf(0, 2, 0, 2), intArrayOf(0, 1, 2, 1), intArrayOf(1, 1, 2, 1),
+            intArrayOf(2, 1, 0, 1), intArrayOf(2, 1, 1, 1), intArrayOf(2, 1, 2, 1)
+        )
+        8 -> 4 to (listOf(intArrayOf(0, 3, 0, 3)) +
+            (0..2).map { intArrayOf(it, 1, 3, 1) } + (0..3).map { intArrayOf(3, 1, it, 1) })
+        else -> {
+            val k = when (n) { 4 -> 2; 9 -> 3; else -> 4 }
+            k to (0 until k * k).map { intArrayOf(it / k, 1, it % k, 1) }
+        }
+    }
+
+    private fun buildSplit() {
+        val (k, cells) = splitCells(st.split)
+        gridView.columnCount = k
+        gridView.rowCount = k
+        val bigFirst = st.split == 6 || st.split == 8 || st.split == 1
+        cells.forEachIndexed { slot, c ->
+            val params = lp(c[0], c[1], c[2], c[3])
+            val cam = st.slots.getOrNull(slot) ?: -1
+            if (cam in profile.names.indices && cam !in st.hidden) {
+                addCamTile(cam, params, big = bigFirst && slot == 0 || st.split == 4 && false, slot = slot)
+            } else {
+                addEmptyTile(slot, params)
+            }
+        }
+    }
+
+    private fun buildAuto() {
+        val list = st.displayList(alertCam)
+        if (list.isEmpty()) {
+            gridView.columnCount = 1
+            gridView.rowCount = 1
+            gridView.addView(TextView(this).apply {
+                layoutParams = lp(0, 1, 0, 1)
+                text = "Koi camera nahi dikh raha.\n☰ Menu › Hidden cameras se wapas lao."
+                setTextColor(0xFF9AA6B5.toInt())
+                textSize = 18f
+                gravity = android.view.Gravity.CENTER
+                isFocusable = true
+            })
+            return
+        }
+        val focusLayout = list.size >= 2 && (st.focus || alertCam in st.visible())
         if (focusLayout) {
             // one big camera + small ones in the right column and bottom row
             val others = list.drop(1)
-            val slotsNeeded = others.size + 1 // + menu tile
             var k = 3
-            while (2 * k - 1 < slotsNeeded) k++
+            while (2 * k - 1 < others.size) k++
             gridView.columnCount = k
             gridView.rowCount = k
-            addCamTile(list[0], lp(0, k - 1, 0, k - 1), big = true)
+            addCamTile(list[0], lp(0, k - 1, 0, k - 1), big = true, slot = -1)
             val slots = ArrayList<Pair<Int, Int>>()
             for (r in 0 until k - 1) slots.add(r to k - 1)
             for (c in 0 until k) slots.add(k - 1 to c)
             var s = 0
             for (cam in others) {
                 val (r, c) = slots[s++]
-                addCamTile(cam, lp(r, 1, c, 1), big = false)
+                addCamTile(cam, lp(r, 1, c, 1), big = false, slot = -1)
             }
-            val (r, c) = slots[s++]
-            addSettingsTile(lp(r, 1, c, 1))
             while (s < slots.size) {
                 val (er, ec) = slots[s++]
                 gridView.addView(View(this).apply { layoutParams = lp(er, 1, ec, 1) })
             }
         } else {
-            val total = list.size + 1
+            val total = list.size
             val cols = when {
-                total <= 2 -> total
+                total <= 1 -> 1
                 total <= 4 -> 2
-                total <= 6 -> 3
-                total <= 12 -> 4
+                total <= 9 -> 3
+                total <= 16 -> 4
                 else -> 5
-            }.coerceAtLeast(1)
+            }
             val rows = (total + cols - 1) / cols
             gridView.columnCount = cols
             gridView.rowCount = rows
-            list.forEachIndexed { i, cam -> addCamTile(cam, lp(i / cols, 1, i % cols, 1), big = false) }
-            val i = list.size
-            addSettingsTile(lp(i / cols, 1, i % cols, 1))
+            list.forEachIndexed { i, cam -> addCamTile(cam, lp(i / cols, 1, i % cols, 1), big = total == 1, slot = -1) }
             for (e in total until rows * cols) {
                 gridView.addView(View(this).apply { layoutParams = lp(e / cols, 1, e % cols, 1) })
             }
         }
-
-        val want = if (moveCam >= 0) moveCam else lastFocusCam
-        (camTiles.firstOrNull { it.cam == want }?.view ?: camTiles.firstOrNull()?.view ?: settingsTile)?.requestFocus()
     }
 
-    private fun addCamTile(cam: Int, params: GridLayout.LayoutParams, big: Boolean) {
+    private fun addEmptyTile(slot: Int, params: GridLayout.LayoutParams) {
+        val tile = layoutInflater.inflate(R.layout.tile_empty, gridView, false)
+        tile.layoutParams = params
+        tile.findViewById<TextView>(R.id.slotNo).text = "Box ${slot + 1}"
+        tile.setOnClickListener {
+            if (moveCam >= 0) {
+                val from = st.slots.indexOf(moveCam)
+                if (from >= 0) st.slots[from] = -1
+                st.putInSlot(slot, moveCam)
+                st.save(this, profile.id)
+                lastFocusCam = moveCam
+                moveCam = -1
+                rebuild()
+            } else pickCameraForSlot(slot)
+        }
+        tile.setOnDragListener { v, e ->
+            when (e.action) {
+                DragEvent.ACTION_DRAG_ENTERED -> v.isActivated = true
+                DragEvent.ACTION_DRAG_EXITED -> v.isActivated = false
+                DragEvent.ACTION_DROP -> {
+                    v.isActivated = false
+                    val from = (e.localState as? Int) ?: return@setOnDragListener false
+                    val j = st.slots.indexOf(from)
+                    if (j >= 0) st.slots[j] = -1
+                    st.putInSlot(slot, from)
+                    st.save(this, profile.id)
+                    handler.post { rebuild() }
+                }
+                DragEvent.ACTION_DRAG_ENDED -> v.isActivated = false
+            }
+            true
+        }
+        gridView.addView(tile)
+    }
+
+    private fun pickCameraForSlot(slot: Int) {
+        val labels = profile.names.indices.map { c ->
+            val j = st.slots.indexOf(c)
+            camLabel(c) + when {
+                j == slot -> "   ✓ yahan"
+                j >= 0 -> "   (Box ${j + 1})"
+                c in st.hidden -> "   (hidden)"
+                else -> ""
+            }
+        }.toTypedArray()
+        val items = labels.toMutableList()
+        if (st.slots.getOrNull(slot) ?: -1 >= 0) items.add("— Box khali karein")
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Box ${slot + 1} mein kaunsa camera?")
+            .setItems(items.toTypedArray()) { _, w ->
+                if (w < profile.names.size) st.putInSlot(slot, w) else st.slots[slot] = -1
+                st.save(this, profile.id)
+                rebuild()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun addCamTile(cam: Int, params: GridLayout.LayoutParams, big: Boolean, slot: Int) {
         val tile = layoutInflater.inflate(R.layout.tile_camera, gridView, false)
         tile.layoutParams = params
         tile.findViewById<TextView>(R.id.ch).text = "D${cam + 1}"
         tile.findViewById<TextView>(R.id.name).text = profile.names[cam]
         tile.findViewById<View>(R.id.mainBadge).visibility = if (big) View.VISIBLE else View.GONE
+        if (slot >= 0) tile.findViewById<TextView>(R.id.ch).text = "D${cam + 1} · Box ${slot + 1}"
 
         tile.setOnClickListener { onTileClick(cam) }
         tile.setOnLongClickListener { v ->
-            if (v.isInTouchMode) startDrag(v, cam) else showCamMenu(cam)
+            if (v.isInTouchMode) startDrag(v, cam) else showCamMenu(cam, slot)
             true
         }
         tile.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_MENU && event.action == KeyEvent.ACTION_UP) {
-                showCamMenu(cam); true
+                showCamMenu(cam, slot); true
             } else false
         }
         tile.setOnFocusChangeListener { _, has -> if (has) lastFocusCam = cam }
@@ -420,7 +545,7 @@ class MainActivity : Activity() {
 
         gridView.addView(tile)
         // the big tile gets the HD main stream, small tiles the light sub stream
-        camTiles.add(Tile(cam, tile, tile.findViewById(R.id.video), sub = !big))
+        camTiles.add(Tile(cam, tile, tile.findViewById(R.id.video), sub = !big, slot = slot))
         applyBadges(camTiles.last())
     }
 
@@ -512,36 +637,179 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun showCamMenu(cam: Int) {
-        val isBig = st.focus && st.mainOrFirst() == cam && st.visible().size >= 2
+    private fun showCamMenu(cam: Int, slot: Int = -1) {
         val items = ArrayList<Pair<String, () -> Unit>>()
         items.add("Full screen dekhein" to { showFull(cam) })
-        if (!isBig) items.add("Bari screen par lagayen" to { makeMain(cam) })
-        items.add("Jagah badlein (move)" to { startMove(cam) })
+        if (st.split > 0 && slot >= 0) {
+            items.add("Is box mein doosra camera" to { pickCameraForSlot(slot) })
+            if ((st.split == 6 || st.split == 8) && slot != 0) items.add("Bare box mein lagayen" to {
+                val big = st.slots[0]
+                st.slots[0] = cam
+                st.slots[slot] = big
+                st.save(this, profile.id)
+                rebuild()
+            })
+            items.add("Jagah badlein (move)" to { startMove(cam) })
+            items.add("Box khali karein" to { st.slots[slot] = -1; st.save(this, profile.id); rebuild() })
+        } else {
+            val isBig = st.focus && st.mainOrFirst() == cam && st.visible().size >= 2
+            if (!isBig) items.add("Bari screen par lagayen" to { makeMain(cam) })
+            items.add("Jagah badlein (move)" to { startMove(cam) })
+        }
         items.add("Snapshot (tasveer)" to { snapshot(cam) })
         items.add("Recording dekhein" to { openPlayback(cam, -1L) })
         items.add("Naam badlein" to { rename(cam) })
         items.add("Hide karein" to { hideCam(cam) })
-        if (st.focus) items.add("Sab barabar (grid layout)" to { st.focus = false; st.save(this, profile.id); rebuild() })
         dialogItems(camLabel(cam), items)
     }
 
-    private fun showMainMenu() {
-        val items = ArrayList<Pair<String, () -> Unit>>()
-        items.add("Auto rotate shuru karein (har ${app.tourSec} sec)" to { startTour() })
-        items.add((if (st.focus) "Layout: sab barabar (grid)" else "Layout: ek bari screen") to {
-            st.focus = !st.focus
-            st.save(this, profile.id)
+    private fun showMainMenu() = openPanel()
+
+    // ================================================================ side menu (like the NVR's)
+
+    private fun openPanel() {
+        menuItems.removeAllViews()
+        fun add(icon: String, text: String, action: () -> Unit) {
+            val tv = layoutInflater.inflate(R.layout.menu_item, menuItems, false) as TextView
+            tv.id = View.generateViewId()
+            tv.text = "$icon    $text"
+            tv.setOnClickListener { closePanel(); action() }
+            menuItems.addView(tv)
+        }
+        add("▦", "Screen layout (1 / 4 / 6 / 8 / 9 / 16)") { showLayoutPicker() }
+        add("⟳", "Auto rotate (har ${app.tourSec} sec)") { startTour() }
+        add("★", "Layout presets") { showPresets() }
+        add("▶", "Recording / Playback") { openPlayback(-1, -1L) }
+        add("⚠", "Alerts list") { showEvents() }
+        add("◐", "Cameras dikhayen / chhupayen") { showUnhideDialog() }
+        add("◑", "Picture enhance: " + (if (app.enhance) "ON" else "OFF")) {
+            app.enhance = !app.enhance
+            Store.saveApp(this, app)
+            toast(if (app.enhance) "Picture enhance ON: tasveer zyada saaf aur rang tez (bare box aur full screen)" else "Picture enhance OFF")
+            if (current >= 0) showFull(current) else rebuild()
+        }
+        add("HD", "Sab boxes HD quality: " + (if (app.hdGrid) "ON" else "OFF")) {
+            app.hdGrid = !app.hdGrid
+            Store.saveApp(this, app)
+            toast(if (app.hdGrid) "Har box mein HD stream. Agar TV atkay to OFF kar dein." else "Chhote box halki stream par (tez chalegi)")
             rebuild()
-        })
-        items.add("Layout presets (save / lagayen)" to { showPresets() })
-        items.add("Alerts / events list" to { showEvents() })
-        items.add("Recording (playback)" to { openPlayback(-1, -1L) })
-        if (st.hidden.isNotEmpty()) items.add("Hidden cameras wapas lao (${st.hidden.size})" to { showUnhideDialog() })
+        }
+        add("↻", "Sab cameras refresh") { subFailed.clear(); rebuild() }
+        add("ℹ", "NVR status (HDD, model)") { showNvrInfo() }
         val profiles = Store.profiles(this)
-        if (profiles.size > 1) items.add("NVR badlein (${profile.label})" to { switchNvr(profiles) })
-        items.add("Settings" to { openOwn(Intent(this, SettingsActivity::class.java)) })
-        dialogItems("Home CCTV", items)
+        if (profiles.size > 1) add("⇄", "NVR badlein (${profile.label})") { switchNvr(profiles) }
+        if (app.pin.isNotEmpty()) add("■", "Abhi lock karein") { lockNow() }
+        add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
+        add("✕", "Menu band karein") { }
+        // keep the remote inside the menu while it is open
+        for (i in 0 until menuItems.childCount) {
+            val v = menuItems.getChildAt(i)
+            v.nextFocusRightId = v.id
+            v.nextFocusLeftId = v.id
+            if (i == 0) v.nextFocusUpId = v.id
+            if (i == menuItems.childCount - 1) v.nextFocusDownId = v.id
+        }
+        menuPanel.visibility = View.VISIBLE
+        menuItems.getChildAt(0)?.requestFocus()
+    }
+
+    private fun closePanel() {
+        if (menuPanel.visibility != View.VISIBLE) return
+        menuPanel.visibility = View.GONE
+        (camTiles.firstOrNull { it.cam == lastFocusCam }?.view ?: camTiles.firstOrNull()?.view ?: menuBtn).requestFocus()
+    }
+
+    private fun showLayoutPicker() {
+        val opts = listOf(
+            Triple("Auto · sab cameras barabar", 0, false),
+            Triple("Auto · ek bara + baaqi chhote", 0, true),
+            Triple("1 box (ek camera)", 1, false),
+            Triple("4 box (2×2)", 4, false),
+            Triple("6 box (1 bara + 5)", 6, false),
+            Triple("8 box (1 bara + 7)", 8, false),
+            Triple("9 box (3×3)", 9, false),
+            Triple("16 box (4×4)", 16, false)
+        )
+        val labels = opts.map { (l, n, f) ->
+            val cur = if (n == 0) st.split == 0 && st.focus == f else st.split == n
+            (if (cur) "✓  " else "     ") + l
+        }.toTypedArray()
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("Screen layout")
+            .setItems(labels) { _, w ->
+                val (_, n, f) = opts[w]
+                if (n == 0) { st.split = 0; st.focus = f } else st.setSplit(n)
+                st.save(this, profile.id)
+                rebuild()
+                if (n > 0) toast("Box par OK = full screen · OK daba kar rakhein = box mein camera badlein")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun lockNow() {
+        unlocked = false
+        stopAll()
+        askPin { unlocked = true; startAll() }
+    }
+
+    private fun showNvrInfo() {
+        val api = isapi ?: return
+        val total = profile.names.size
+        Toast.makeText(this, "NVR se maloomat la raha hoon…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val sb = StringBuilder()
+            try {
+                val x = api.getText("/ISAPI/System/deviceInfo")
+                sb.append("Model:  ${Isapi.tag(x, "model") ?: "-"}\n")
+                sb.append("Naam:  ${Isapi.tag(x, "deviceName") ?: "-"}\n")
+                sb.append("Firmware:  ${Isapi.tag(x, "firmwareVersion") ?: "-"} ${Isapi.tag(x, "firmwareReleasedDate") ?: ""}\n")
+                sb.append("Serial:  ${Isapi.tag(x, "serialNumber") ?: "-"}\n")
+            } catch (e: Exception) {
+                sb.append("Device info nahi mili (${e.message})\n")
+            }
+            sb.append("\nCameras:  ${total - offline.size} / $total online\n")
+            try {
+                val hdds = hddList(api)
+                if (hdds.isEmpty()) sb.append("\nHDD:  koi hard disk nahi mili\n")
+                hdds.forEach { sb.append("\n$it") }
+            } catch (e: Exception) {
+                sb.append("\nHDD info nahi mili (${e.message})\n")
+            }
+            handler.post {
+                AlertDialog.Builder(this, dlgTheme)
+                    .setTitle("NVR status · ${profile.label}")
+                    .setMessage(sb.toString())
+                    .setPositiveButton("OK", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    /** "HDD 1: ok · 3726 GB · khali 120 GB" lines; status ok/idle/standby is healthy. */
+    private fun hddList(api: Isapi): List<String> {
+        val x = api.getText("/ISAPI/ContentMgmt/Storage")
+        return Isapi.blocks(x, "hdd").map { b ->
+            val id = Isapi.tag(b, "id") ?: "?"
+            val status = Isapi.tag(b, "status") ?: "?"
+            val cap = (Isapi.tag(b, "capacity")?.toLongOrNull() ?: 0L) / 1024
+            val free = (Isapi.tag(b, "freeSpace")?.toLongOrNull() ?: 0L) / 1024
+            val ok = status.lowercase() in listOf("ok", "idle", "standby", "normal")
+            (if (ok) "✓" else "⚠") + "  HDD $id:  $status  ·  $cap GB  ·  khali $free GB"
+        }
+    }
+
+    private fun checkHdd() {
+        val api = isapi ?: return
+        Thread {
+            try {
+                val bad = hddList(api).filter { it.startsWith("⚠") }
+                if (bad.isNotEmpty()) handler.post {
+                    showBanner("NVR hard disk mein masla:  " + bad.first().removePrefix("⚠").trim(), 0xE6DC2626.toInt(), 15000)
+                }
+            } catch (_: Exception) {
+            }
+        }.start()
     }
 
     private fun switchNvr(profiles: List<NvrProfile>) {
@@ -706,7 +974,7 @@ class MainActivity : Activity() {
                 v.alpha = 1f
                 if (cam == dragCam) {
                     dragCam = -1
-                    if (!e.result) handler.post { showCamMenu(cam) }
+                    if (!e.result) handler.post { showCamMenu(cam, st.slots.indexOf(cam)) }
                 }
                 return true
             }
@@ -716,13 +984,22 @@ class MainActivity : Activity() {
 
     // ================================================================ playback
 
-    private fun play(mp: MediaPlayer, url: String, audio: Boolean) {
+    private fun play(mp: MediaPlayer, url: String, audio: Boolean, enhance: Boolean = false) {
         val vlc = libVlc ?: return
         val media = Media(vlc, Uri.parse(url))
         media.setHWDecoderEnabled(true, false)
         media.addOption(":network-caching=400")
         media.addOption(":rtsp-tcp")
         if (!audio) media.addOption(":no-audio")
+        if (enhance) {
+            // clearer picture: a little sharper, more contrast and colour
+            media.addOption(":video-filter=adjust:sharpen")
+            media.addOption(":contrast=1.12")
+            media.addOption(":brightness=1.04")
+            media.addOption(":saturation=1.18")
+            media.addOption(":gamma=1.05")
+            media.addOption(":sharpen-sigma=0.45")
+        }
         mp.media = media
         media.release()
         mp.play()
@@ -740,7 +1017,8 @@ class MainActivity : Activity() {
             val status = t.view.findViewById<TextView>(R.id.statusLabel)
             // some cameras have the 2nd (sub) stream off or in a codec the TV can't play:
             // then use the main stream for that camera
-            var useSub = t.sub && t.cam !in subFailed
+            var useSub = t.sub && !app.hdGrid && t.cam !in subFailed
+            val enh = app.enhance && (!t.sub || app.hdGrid && camTiles.size <= 4)
             mp.setEventListener { ev ->
                 when (ev.type) {
                     MediaPlayer.Event.Playing -> {
@@ -752,18 +1030,18 @@ class MainActivity : Activity() {
                             useSub = false
                             subFailed.add(t.cam)
                             status.text = "Connecting…"
-                            handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false) }
+                            handler.post { if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = false), audio = false, enhance = enh) }
                         } else {
                             status.text = "No signal · dobara koshish…"
                             status.visibility = View.VISIBLE
                             handler.postDelayed({
-                                if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false)
+                                if (mp in gridPlayers) play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, enhance = enh)
                             }, 15000)
                         }
                     }
                 }
             }
-            play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false)
+            play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, enhance = enh)
             gridPlayers.add(mp)
         }
     }
@@ -802,12 +1080,12 @@ class MainActivity : Activity() {
                 MediaPlayer.Event.EncounteredError, MediaPlayer.Event.EndReached -> {
                     showBanner("No signal · ${camLabel(cam)} · dobara koshish…", 0xE6DC2626.toInt(), 4000)
                     handler.postDelayed({
-                        if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true)
+                        if (fullPlayer === mp) play(mp, profile.liveUrl(cam, sub = false), audio = true, enhance = app.enhance)
                     }, 8000)
                 }
             }
         }
-        play(mp, profile.liveUrl(cam, sub = false), audio = true)
+        play(mp, profile.liveUrl(cam, sub = false), audio = true, enhance = app.enhance)
         fullPlayer = mp
         fullView.requestFocus()
     }
@@ -960,8 +1238,9 @@ class MainActivity : Activity() {
                 }
             }
             if (keyCode == KeyEvent.KEYCODE_MENU) { showFullMenu(); return true }
-        } else if (keyCode == KeyEvent.KEYCODE_MENU && currentFocus == settingsTile) {
-            showMainMenu(); return true
+        } else if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_SETTINGS) {
+            if (menuPanel.visibility == View.VISIBLE) closePanel() else openPanel()
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -969,6 +1248,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            menuPanel.visibility == View.VISIBLE -> closePanel()
             current >= 0 && (zoomMode || zoom > 1f) -> {
                 resetZoom()
                 fullHint.text = "◀ ▶ camera badlein   ·   OK daba kar rakhein = menu   ·   BACK = grid"

@@ -97,7 +97,7 @@ class PlaybackActivity : Activity() {
 
     private fun pickDay() {
         val df = SimpleDateFormat("EEE dd MMM", Locale.US)
-        val days = (0..13).map { d ->
+        val days = (0..6).map { d ->
             (Calendar.getInstance().clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -d) }
         }
         val labels = days.mapIndexed { i, c ->
@@ -106,12 +106,125 @@ class PlaybackActivity : Activity() {
                 1 -> "Kal  (${df.format(c.time)})"
                 else -> df.format(c.time)
             }
-        }.toTypedArray()
+        }.toMutableList()
+        labels.add("▤  Purani recording · mahina chunein")
+        labels.add("▦  Koi bhi tareekh (calendar)")
         AlertDialog.Builder(this, dlg)
-            .setTitle("Din chunein")
-            .setItems(labels) { _, w -> pickHour(days[w]) }
+            .setTitle("Din chunein · ${profile.names.getOrNull(cam) ?: ""}")
+            .setItems(labels.toTypedArray()) { _, w ->
+                when {
+                    w < days.size -> pickSegment(days[w])
+                    w == days.size -> pickMonth()
+                    else -> pickCalendar()
+                }
+            }
             .setOnCancelListener { finishIfNothing() }
             .show()
+    }
+
+    private fun api() = Isapi(profile)
+
+    private fun pickMonth() {
+        val mf = SimpleDateFormat("MMMM yyyy", Locale.US)
+        val months = (0..23).map { m ->
+            (Calendar.getInstance().clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, 1); add(Calendar.MONTH, -m) }
+        }
+        AlertDialog.Builder(this, dlg)
+            .setTitle("Mahina chunein")
+            .setItems(months.map { mf.format(it.time) }.toTypedArray()) { _, w -> loadMonthDays(months[w]) }
+            .setOnCancelListener { finishIfNothing() }
+            .show()
+    }
+
+    private fun loadMonthDays(month: Calendar) {
+        status.text = "NVR mein recording wale din dhoond raha hoon…"
+        status.visibility = View.VISIBLE
+        val y = month.get(Calendar.YEAR)
+        val m = month.get(Calendar.MONTH) + 1
+        Thread {
+            val days = try { api().recordDays(profile.ch(cam), y, m) } catch (_: Exception) { null }
+            runOnUiThread {
+                if (player == null) status.visibility = View.GONE
+                if (days == null) {
+                    status.text = "NVR se din ki list nahi mili, calendar se tareekh chunein"
+                    status.visibility = View.VISIBLE
+                    pickCalendar(month)
+                    return@runOnUiThread
+                }
+                if (days.isEmpty()) {
+                    AlertDialog.Builder(this, dlg)
+                        .setTitle("Is mahine koi recording nahi")
+                        .setMessage("${SimpleDateFormat("MMMM yyyy", Locale.US).format(month.time)} mein is camera ki recording hard disk par nahi hai.")
+                        .setPositiveButton("Doosra mahina") { _, _ -> pickMonth() }
+                        .setNegativeButton("Cancel") { _, _ -> finishIfNothing() }
+                        .show()
+                    return@runOnUiThread
+                }
+                val df = SimpleDateFormat("EEE dd MMM yyyy", Locale.US)
+                val cals = days.map { d -> (month.clone() as Calendar).apply { set(Calendar.DAY_OF_MONTH, d) } }
+                AlertDialog.Builder(this, dlg)
+                    .setTitle("Recording wale din (${days.size})")
+                    .setItems(cals.map { "●  " + df.format(it.time) }.toTypedArray()) { _, w -> pickSegment(cals[w]) }
+                    .setOnCancelListener { finishIfNothing() }
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun pickCalendar(start: Calendar = Calendar.getInstance()) {
+        val d = android.app.DatePickerDialog(this, { _, y, mo, day ->
+            val c = Calendar.getInstance()
+            c.set(y, mo, day, 0, 0, 0)
+            pickSegment(c)
+        }, start.get(Calendar.YEAR), start.get(Calendar.MONTH), start.get(Calendar.DAY_OF_MONTH))
+        d.datePicker.maxDate = System.currentTimeMillis()
+        d.setOnCancelListener { finishIfNothing() }
+        d.show()
+    }
+
+    /** Shows the recorded pieces of the day (from the NVR); falls back to hour/minute. */
+    private fun pickSegment(day: Calendar) {
+        val from = (day.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val to = minOf(from + 24 * 3600 * 1000L - 1000, System.currentTimeMillis())
+        status.text = "Is din ki recording dhoond raha hoon…"
+        status.visibility = View.VISIBLE
+        Thread {
+            val segs = try { api().searchSegments(profile.ch(cam), from, to) } catch (_: Exception) { null }
+            runOnUiThread {
+                if (player == null) status.visibility = View.GONE
+                if (segs.isNullOrEmpty()) {
+                    if (segs != null) {
+                        status.text = "Is din NVR mein recording nahi mili. Phir bhi waqt chun kar dekh sakte hain."
+                        status.visibility = View.VISIBLE
+                    }
+                    pickHour(day)
+                    return@runOnUiThread
+                }
+                val tf = SimpleDateFormat("HH:mm:ss", Locale.US)
+                // merge pieces that follow each other, so the list stays short
+                val merged = ArrayList<Isapi.Segment>()
+                for (sg in segs) {
+                    val last = merged.lastOrNull()
+                    if (last != null && sg.start - last.end < 60000 && sg.type == last.type) {
+                        merged[merged.size - 1] = Isapi.Segment(last.start, maxOf(last.end, sg.end), last.type)
+                    } else merged.add(sg)
+                }
+                val labels = merged.map { sg ->
+                    val mins = ((sg.end - sg.start) / 60000).coerceAtLeast(1)
+                    "▶  ${tf.format(Date(sg.start))} – ${tf.format(Date(sg.end))}   ·  ${sg.type}  ·  $mins min"
+                }.toMutableList()
+                labels.add("⏱  Waqt khud chunein (ghanta / minute)")
+                AlertDialog.Builder(this, dlg)
+                    .setTitle(SimpleDateFormat("EEE dd MMM yyyy", Locale.US).format(day.time) + " · recordings")
+                    .setItems(labels.toTypedArray()) { _, w ->
+                        if (w < merged.size) playAt(merged[w].start) else pickHour(day)
+                    }
+                    .setOnCancelListener { finishIfNothing() }
+                    .show()
+            }
+        }.start()
     }
 
     private fun pickHour(day: Calendar) {
