@@ -434,6 +434,10 @@ class MainActivity : Activity() {
                     "/summary – today's summary now\n" +
                     "/backup – send a settings backup\n" +
                     "/say hello – the TV reads your text aloud\n" +
+                    "/show 3  or  /show gate – that camera full screen on the TV\n" +
+                    "/grid – back to all cameras\n" +
+                    "/layout 1, 4, 6, 8, 9, 16, auto or big – screen layout\n" +
+                    "/tour – auto rotate on the TV\n" +
                     "🎤 Send a voice note – it plays on the TV\n" +
                     "Send a HomeCCTV-backup file to restore settings."
             )
@@ -468,6 +472,42 @@ class MainActivity : Activity() {
             }
             "/summary" -> sendSummary(force = true)
             "/backup" -> sendBackupToTelegram()
+            "/show", "/full" -> {
+                val cams = findCams(arg)
+                if (arg.isBlank() || cams.isEmpty()) { reply("Which camera? e.g. /show 3 or /show gate"); return }
+                val cam = cams[0]
+                stopTour()
+                closePanel()
+                undim()
+                showFull(cam)
+                reply("📺 TV now shows ${camLabel(cam)}. Send /grid to go back.")
+            }
+            "/grid", "/live" -> {
+                stopTour()
+                closePanel()
+                undim()
+                if (current >= 0) backToGrid() else rebuild()
+                reply("📺 TV now shows all cameras.")
+            }
+            "/layout" -> {
+                val a = arg.trim().lowercase()
+                when {
+                    a in listOf("1", "4", "6", "8", "9", "16") -> st.applySplit(a.toInt())
+                    a == "auto" || a == "grid" -> { st.split = 0; st.focus = false }
+                    a == "big" || a == "large" -> { st.split = 0; st.focus = true }
+                    else -> { reply("Use /layout 1, 4, 6, 8, 9, 16, auto or big"); return }
+                }
+                st.save(this, profile.id)
+                stopTour()
+                undim()
+                if (current >= 0) backToGrid() else rebuild()
+                reply("📺 Layout changed: " + (if (st.split > 0) "${st.split} boxes" else if (st.focus) "one large + small" else "all cameras equal"))
+            }
+            "/tour", "/rotate" -> {
+                undim()
+                startTour()
+                reply("📺 Auto rotate started (every ${app.tourSec} sec). Send /grid to stop.")
+            }
             "/say", "/speak" -> {
                 if (arg.isBlank()) { reply("Write the text after /say, e.g. /say Dinner is ready"); return }
                 speak(arg)

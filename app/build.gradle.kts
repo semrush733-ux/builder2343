@@ -11,8 +11,8 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 15
-        versionName = "4.2.1"
+        versionCode = 16
+        versionName = "4.3"
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")
         }
