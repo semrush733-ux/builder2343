@@ -11,10 +11,11 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 19
-        versionName = "5.1"
+        versionCode = 20
+        versionName = "5.1.1"
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            // 32-bit ARM runs on every Android TV (also 64-bit ones) and keeps the APK small
+            abiFilters += listOf("armeabi-v7a")
         }
     }
 
@@ -39,6 +40,11 @@ android {
             isMinifyEnabled = false
             signingConfig = if (hasKey) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
+    }
+
+    packaging {
+        // compress the native libraries inside the APK (much smaller download)
+        jniLibs.useLegacyPackaging = true
     }
 
     androidResources {
