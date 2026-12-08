@@ -146,9 +146,19 @@ class MainActivity : Activity() {
         }
     }
 
+    private var visible = false        // app on screen (video playing)
+    private var settingsSig = ""
+
+    /** Settings fingerprint (without counters that change by themselves). */
+    private fun currentSig(): String = getSharedPreferences("store", MODE_PRIVATE).all
+        .filterKeys { k -> k != "tgOffset" && !k.startsWith("last") && !k.startsWith("sched_") }
+        .toSortedMap().toString()
+
     override fun onStart() {
         super.onStart()
         ownNav = false
+        // settings changed (Settings screen, restore): restart the background part with them
+        if (started && currentSig() != settingsSig) stopAll()
         profile = Store.active(this)
         app = Store.app(this)
         if (!profile.isSet) {
@@ -156,15 +166,19 @@ class MainActivity : Activity() {
             return
         }
         if (app.pin.isNotEmpty() && !unlocked) {
-            askPin { unlocked = true; startAll() }
+            if (!started) startAll()        // alerts + Telegram run even before the PIN is typed
+            askPin { unlocked = true; showUi() }
             return
         }
         startAll()
+        showUi()
     }
 
+    /** Background part: NVR events, Telegram bot, online view. Keeps running when the app is hidden. */
     private fun startAll() {
         if (started) return
         started = true
+        settingsSig = currentSig()
         st = ViewState.load(this, profile.id, profile.names.size)
         Telegram.configure(app)
         nvrLabel.text = "${profile.label.ifBlank { "NVR" }} · ${profile.ip}"
@@ -173,21 +187,53 @@ class MainActivity : Activity() {
         moveCam = -1
         alertCam = -1
         offline.clear()
+        startMonitors()
+        KeepAliveService.start(this)
+    }
+
+    /** Screen part: live video. Only while the app is on screen. */
+    private fun showUi() {
+        if (!started || visible) return
+        visible = true
         if (current in st.visible()) showFull(current) else {
             current = -1
             rebuild()
         }
-        tickClock()
-        startMonitors()
+        handler.removeCallbacks(clockTick)
+        handler.post(clockTick)
+    }
+
+    private fun hideUi() {
+        if (!visible) return
+        visible = false
+        stopTour()
+        handler.removeCallbacks(clockTick)
+        handler.removeCallbacks(alertEnd)
+        handler.removeCallbacks(nightReturn)
+        nightAuto = false
+        alertCam = -1
+        stopGrid()
+        stopFull()
+        gridView.removeAllViews()
+        camTiles.clear()
+        menuPanel.visibility = View.GONE
     }
 
     override fun onStop() {
         super.onStop()
         if (!ownNav) unlocked = false
-        stopAll()
+        hideUi()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        stopAll()
+        if (isFinishing) KeepAliveService.stop(this)
+    }
+
+    /** Stops everything (background too). */
     private fun stopAll() {
+        hideUi()
         if (!started) return
         started = false
         voicePlayer?.let { it.stop(); it.release() }
@@ -207,6 +253,12 @@ class MainActivity : Activity() {
         stopFull()
         libVlc?.release()
         libVlc = null
+    }
+
+    private fun exitCompletely() {
+        stopAll()
+        KeepAliveService.stop(this)
+        finishAndRemoveTask()
     }
 
     private fun openOwn(i: Intent) {
@@ -376,6 +428,7 @@ class MainActivity : Activity() {
         if (app.telegramAllowed(now)) sendTelegram(cam, label, jpeg)
         if (app.alarmAllowed(now)) {
             if (app.nightAlarm) playAlarm()
+            if (!visible) return
             if (app.nightFull && moveCam < 0) {
                 stopTour()
                 closePanel()
@@ -386,7 +439,7 @@ class MainActivity : Activity() {
                 return
             }
         }
-        if (!app.motionFocus || cam !in st.visible() || moveCam >= 0 || tourOn || current >= 0) return
+        if (!visible || !app.motionFocus || cam !in st.visible() || moveCam >= 0 || tourOn || current >= 0) return
         handler.removeCallbacks(alertEnd)
         handler.postDelayed(alertEnd, 30000)
         if (st.split > 0) {
@@ -527,6 +580,10 @@ class MainActivity : Activity() {
     private fun onBotCommand(cmd: String, arg: String, chat: String = "") {
         if (!started) return
         replyChat = chat
+        if (!visible && cmd in listOf("/show", "/full", "/grid", "/live", "/tour", "/rotate")) {
+            reply("📺 The app is in the background on the TV, so it can't change the screen. Open Home CCTV on the TV. (/snap still works.)")
+            return
+        }
         when (cmd) {
             "/start", "/help" -> reply(
                 "Home CCTV commands:\n" +
@@ -1011,6 +1068,7 @@ class MainActivity : Activity() {
     // ================================================================ grid layout
 
     private fun rebuild() {
+        if (!visible) return
         stopGrid()
         buildGrid()
         startGrid()
@@ -1400,6 +1458,7 @@ class MainActivity : Activity() {
         add("☾", "Night mode ${app.nightStart}–${app.nightEnd}" + (if (app.isNight()) "  (now ON)" else "") +
             (if (app.telegramReady) "  ·  Telegram ON" else "")) { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
+        add("⏻", "Exit completely (stop alerts + Telegram)") { exitCompletely() }
         add("✕", "Close menu") { }
         // keep the remote inside the menu while it is open
         for (i in 0 until menuItems.childCount) {
@@ -1781,6 +1840,7 @@ class MainActivity : Activity() {
     }
 
     private fun showFull(cam: Int) {
+        if (!visible) return
         val vlc = libVlc ?: return
         current = cam
         lastFocusCam = cam
@@ -1923,9 +1983,11 @@ class MainActivity : Activity() {
         handler.removeCallbacks(tourStep)
     }
 
-    private fun tickClock() {
-        clock.text = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
-        handler.postDelayed({ tickClock() }, 1000)
+    private val clockTick: Runnable = object : Runnable {
+        override fun run() {
+            clock.text = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+            if (visible) handler.postDelayed(this, 1000)
+        }
     }
 
     // ================================================================ remote keys
@@ -2019,7 +2081,11 @@ class MainActivity : Activity() {
             }
             current >= 0 -> backToGrid()
             moveCam >= 0 -> cancelMove()
-            else -> super.onBackPressed()
+            else -> {
+                // keep alerts, Telegram and online view running in the background
+                toast("Home CCTV keeps running in the background (alerts + Telegram). ☰ Menu › Exit completely to stop it.")
+                moveTaskToBack(true)
+            }
         }
     }
 }
