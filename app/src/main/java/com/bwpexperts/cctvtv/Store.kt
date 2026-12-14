@@ -123,7 +123,8 @@ data class AppSettings(
     var schedCams: String = "all",   // which cameras for scheduled photos ("all" or "1, 3")
     var weeklyOn: Boolean = true,    // weekly report every Sunday
     var webSite: String = "",        // online view website, e.g. https://tg.bwpexperts.com
-    var webKey: String = ""          // online view upload key (from the WordPress plugin)
+    var webKey: String = "",         // online view upload key (from the WordPress plugin)
+    var swSmall: Boolean = true      // decode small boxes in software (TVs have few hardware decoders)
 ) {
     fun schedMinutes(): List<Pair<String, Int>> =
         schedTimes.split(',', ';', ' ').map { it.trim() }.filter { it.isNotEmpty() }.mapNotNull { t -> mins(t)?.let { t to it } }
@@ -253,7 +254,8 @@ object Store {
             schedCams = sp.getString("schedCams", "all") ?: "all",
             weeklyOn = sp.getBoolean("weeklyOn", true),
             webSite = sp.getString("webSite", "") ?: "",
-            webKey = sp.getString("webKey", "") ?: ""
+            webKey = sp.getString("webKey", "") ?: "",
+            swSmall = sp.getBoolean("swSmall", true)
         )
     }
 
@@ -288,6 +290,7 @@ object Store {
             .putBoolean("weeklyOn", a.weeklyOn)
             .putString("webSite", a.webSite)
             .putString("webKey", a.webKey)
+            .putBoolean("swSmall", a.swSmall)
             .apply()
     }
 }
