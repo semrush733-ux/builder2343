@@ -8,6 +8,7 @@ import '../i18n.dart';
 import '../parental.dart';
 import '../input_mode.dart';
 import '../store.dart';
+import '../stream_lang.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import '../xtream.dart';
@@ -76,6 +77,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
   String? _itemsError;
   final Map<String, List<XItem>> _cache = {};
   List<XItem>? _all;
+
+  // "All Movies" / "All Series": the language the list is narrowed to (null = every language).
+  String? _langFilter;
+  List<XItem>? _langFor;
+  Map<String, int> _langCounts = const {};
+  List<XItem>? _langItems;
   String _query = '';
   int _request = 0;
   Timer? _focusTimer;
@@ -297,6 +304,93 @@ class _BrowseScreenState extends State<BrowseScreen> {
     // The "All ..." row shows the total once it is known.
     if (mounted) setState(() {});
     return all;
+  }
+
+  /// Language of a title, from its category's name and the tags in its own name.
+  String _langOf(XItem i) {
+    final cats = _cats;
+    var category = '';
+    if (cats != null) {
+      for (final c in cats) {
+        if (c.id == i.categoryId) {
+          category = c.name;
+          break;
+        }
+      }
+    }
+    return languageOf(category, i.name) ?? kOtherLang;
+  }
+
+  bool get _langPickable => !_live && _selected == _allId && (_items?.isNotEmpty ?? false);
+
+  /// The list on screen: [_items], narrowed to the chosen language on the "All" page.
+  List<XItem>? get _shown {
+    final items = _items;
+    if (items == null || _live || _selected != _allId) return items;
+    if (!identical(_langFor, items)) {
+      final counts = <String, int>{};
+      for (final i in items) {
+        final l = _langOf(i);
+        counts[l] = (counts[l] ?? 0) + 1;
+      }
+      _langFor = items;
+      _langCounts = counts;
+      _langItems = null;
+    }
+    final f = _langFilter;
+    if (f == null || !_langCounts.containsKey(f)) return items;
+    return _langItems ??= items.where((i) => _langOf(i) == f).toList();
+  }
+
+  Future<void> _pickLanguage() async {
+    _shown; // makes sure the counts are current
+    final counts = _langCounts;
+    final names = counts.keys.where((k) => k != kOtherLang).toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    if (counts.containsKey(kOtherLang)) names.add(kOtherLang);
+    final total = _items?.length ?? 0;
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: C.panel,
+        title: Text(t('Language')),
+        content: SizedBox(
+          width: 360,
+          height: math.min(420, (names.length + 1) * 54.0),
+          child: ListView(
+            children: [
+              for (final entry in <MapEntry<String?, int>>[MapEntry(null, total), ...names.map((n) => MapEntry<String?, int>(n, counts[n]!))])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: TvFocus(
+                    autofocus: entry.key == _langFilter,
+                    selected: entry.key == _langFilter,
+                    onTap: () => Navigator.of(ctx).pop(entry.key ?? ''),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(entry.key == null ? t('All languages') : entry.key!,
+                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                          ),
+                          Text('${entry.value}', style: const TextStyle(color: C.dim, fontSize: 13)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(t('Cancel')))],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _langFilter = picked.isEmpty ? null : picked;
+      _langItems = null;
+    });
   }
 
   Future<void> _select(String id, String name) async {
@@ -525,8 +619,29 @@ class _BrowseScreenState extends State<BrowseScreen> {
                             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
                           ),
                         ),
+                        if (_langPickable) ...[
+                          TvFocus(
+                            onTap: _pickLanguage,
+                            radius: 18,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.translate_rounded, size: 16, color: C.accent),
+                                  const SizedBox(width: 8),
+                                  Text(_langFilter ?? t('All languages'),
+                                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                                  const SizedBox(width: 4),
+                                  const Icon(Icons.arrow_drop_down_rounded, size: 22, color: C.dim),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                        ],
                         if (_items != null)
-                          Text('${_items!.length} ${countLabel(widget.kind, _items!.length)}',
+                          Text('${(_shown ?? _items!).length} ${countLabel(widget.kind, (_shown ?? _items!).length)}',
                               style: const TextStyle(color: C.dim, fontSize: 14)),
                       ],
                     ),
@@ -873,7 +988,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   Widget _content() {
     if (_itemsError != null) return ErrorBox(message: _itemsError!, onRetry: _retryItems);
-    final items = _items;
+    final items = _shown;
     if (items == null) {
       return _cats == null && _catsError != null ? const SizedBox() : const SoftDots(size: 10);
     }
