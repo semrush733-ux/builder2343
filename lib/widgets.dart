@@ -481,14 +481,15 @@ class _LoadingState extends State<Loading> with SingleTickerProviderStateMixin {
   }
 }
 
-/// Three soft dots that rise and glow one after the other: shown while a stream connects,
-/// pauses to buffer, or a list loads. Quiet enough not to look like an error, and on screen
-/// from the first frame.
+/// Thin ring loader, shown while a stream connects, pauses to buffer, or a list loads: a glowing
+/// arc runs round the ring, grows and shrinks as it goes, and its colour sweeps from deep orange
+/// to the player's gold. Quiet enough not to look like an error, on screen from the first frame.
+/// (Kept under its old name so every place that shows a loader gets the new one.)
 class SoftDots extends StatefulWidget {
   const SoftDots({super.key, this.label, this.size = 12});
   final String? label;
 
-  /// Diameter of one dot.
+  /// Scale: the ring is four times this wide (14 gives a 56 px ring).
   final double size;
 
   @override
@@ -497,7 +498,7 @@ class SoftDots extends StatefulWidget {
 
 class _SoftDotsState extends State<SoftDots> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1900))..repeat();
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
 
   @override
   void dispose() {
@@ -507,7 +508,7 @@ class _SoftDotsState extends State<SoftDots> with SingleTickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    final d = widget.size;
+    final d = widget.size * 4;
     return IgnorePointer(
       child: Center(
         child: Column(
@@ -515,13 +516,13 @@ class _SoftDotsState extends State<SoftDots> with SingleTickerProviderStateMixin
           children: [
             RepaintBoundary(
               child: SizedBox(
-                width: d * 7,
-                height: d * 3,
-                child: CustomPaint(painter: _DotsPainter(_c)),
+                width: d,
+                height: d,
+                child: CustomPaint(painter: _RingPainter(_c)),
               ),
             ),
             if (widget.label != null && widget.label!.isNotEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               Text(widget.label!,
                   style: const TextStyle(color: C.dim, fontSize: 14, shadows: [Shadow(color: Colors.black, blurRadius: 6)])),
             ],
@@ -533,33 +534,56 @@ class _SoftDotsState extends State<SoftDots> with SingleTickerProviderStateMixin
 }
 
 /// Painted straight from the animation (no widget rebuilds).
-class _DotsPainter extends CustomPainter {
-  _DotsPainter(this.a) : super(repaint: a);
+class _RingPainter extends CustomPainter {
+  _RingPainter(this.a) : super(repaint: a);
   final Animation<double> a;
+
+  // Tail to head: deep orange, the player's gold, pale gold.
+  static const _tail = Color(0xFFFF7A00);
+  static const _head = Color(0xFFFFF1B8);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = size.height / 6;
-    final gap = size.width / 3.5;
-    final cy = size.height * 0.62;
-    for (var i = 0; i < 3; i++) {
-      // One continuous wave with no stops or jumps: each dot follows the one before it by a
-      // third of a cycle, so the three rise and settle like a gentle ripple.
-      final phase = (a.value - i * 0.18) * 2 * math.pi;
-      final wave = 0.5 - 0.5 * math.cos(phase); // 0 -> 1 -> 0, smooth at both ends
-      final eased = wave * wave * (3 - 2 * wave); // softer at the top and bottom
-      final lift = eased * r * 1.3;
-      final glow = 0.4 + 0.6 * eased;
-      final cx = size.width / 2 + (i - 1) * gap;
-      final c = Offset(cx, cy - lift);
-      canvas.drawCircle(c, r * (1.6 + 0.5 * eased), Paint()..color = C.accent.withValues(alpha: 0.16 * glow)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r));
-      canvas.drawCircle(c, r * (0.8 + 0.2 * eased), Paint()..color = Color.lerp(C.dim, Colors.white, eased)!.withValues(alpha: glow));
-    }
+    final t = a.value;
+    final stroke = size.width * 0.075;
+    final rect = Rect.fromLTWH(stroke, stroke, size.width - 2 * stroke, size.height - 2 * stroke);
+    // The arc turns steadily while its length breathes between a short and a long piece.
+    final breathe = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
+    final sweep = (0.35 + 1.35 * breathe) * math.pi;
+    final start = t * 2 * math.pi * 1.0 - math.pi / 2 + breathe * math.pi * 0.6;
+    final shader = SweepGradient(
+      startAngle: 0,
+      endAngle: sweep,
+      colors: [_tail.withValues(alpha: 0.15), _tail, C.accent, _head],
+      stops: const [0.0, 0.25, 0.7, 1.0],
+      transform: GradientRotation(start),
+    ).createShader(rect);
+    canvas.drawArc(
+      rect,
+      start,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..shader = shader,
+    );
+    // A faint glow behind the head.
+    final head = start + sweep;
+    final r = rect.width / 2;
+    final c = rect.center + Offset(math.cos(head) * r, math.sin(head) * r);
+    canvas.drawCircle(
+      c,
+      stroke * 1.6,
+      Paint()
+        ..color = C.accent.withValues(alpha: 0.28)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke),
+    );
   }
 
   @override
-  bool shouldRepaint(_DotsPainter old) => false;
+  bool shouldRepaint(_RingPainter old) => false;
 }
 
 /// Message with a "Try again" button, used when a list cannot be loaded.
