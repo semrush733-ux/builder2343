@@ -11,8 +11,8 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 20
-        versionName = "5.1.1"
+        versionCode = 21
+        versionName = "5.1.2"
         ndk {
             // 32-bit ARM runs on every Android TV (also 64-bit ones) and keeps the APK small
             abiFilters += listOf("armeabi-v7a")

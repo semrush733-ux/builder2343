@@ -1430,6 +1430,12 @@ class MainActivity : Activity() {
             toast(if (app.hdGrid) "HD stream in every box. If the TV stutters, turn this OFF." else "Small boxes use the light stream (smoother)")
             rebuild()
         }
+        add("▤", "Small boxes decoding: " + (if (app.swSmall) "Software (stable)" else "Hardware")) {
+            app.swSmall = !app.swSmall
+            Store.saveApp(this, app)
+            toast(if (app.swSmall) "Small boxes now decoded in software: no more grey pictures with dots" else "Small boxes use the hardware decoder")
+            rebuild()
+        }
         add("↻", "Refresh all cameras") { subFailed.clear(); rebuild() }
         add("ℹ", "NVR status (HDD, model)") { showNvrInfo() }
         val profiles = Store.profiles(this)
@@ -1751,9 +1757,12 @@ class MainActivity : Activity() {
     private fun play(mp: MediaPlayer, url: String, audio: Boolean, hd: Boolean = true) {
         val vlc = libVlc ?: return
         val media = Media(vlc, Uri.parse(url))
-        media.setHWDecoderEnabled(true, false)
-        // a bigger buffer for HD streams stops the stutter; frames are not dropped for clock jitter
-        media.addOption(":network-caching=" + (if (hd) 1200 else 700))
+        // The TV has only a few hardware video decoders. With many boxes some broke and showed
+        // grey with dots, so the small (light) streams are decoded in software by default and the
+        // hardware decoder is kept for the large HD box and full screen.
+        media.setHWDecoderEnabled(hd || !app.swSmall, false)
+        // bigger buffers: stops stutter and broken pictures after a lost packet
+        media.addOption(":network-caching=" + (if (hd) 1200 else 1000))
         media.addOption(":clock-jitter=0")
         media.addOption(":clock-synchro=0")
         media.addOption(":rtsp-tcp")
