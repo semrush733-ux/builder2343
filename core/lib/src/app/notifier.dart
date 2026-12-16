@@ -32,6 +32,7 @@ void royalNoticesDispatcher() {
     final site = '${inputData?['site'] ?? ''}';
     if (site.isEmpty) return true;
     try {
+      await RoyalSiteMove.load();
       await RoyalNotifier.check(RoyalConfig(kind: RoyalAppKind.client, siteUrl: site));
     } catch (_) {
       // Try again next time.
@@ -133,7 +134,7 @@ class RoyalNotifier {
           _taskName,
           _taskName,
           frequency: const Duration(minutes: 15),
-          inputData: {'site': session.config.siteUrl},
+          inputData: {'site': session.config.siteUri.toString()},
           constraints: Constraints(networkType: NetworkType.connected),
         );
       }

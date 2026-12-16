@@ -103,6 +103,24 @@ class ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        Section(
+          title: 'Privacy',
+          icon: RI.shieldCheck,
+          child: Column(
+            children: [
+              RoyalTile(
+                leading: const IconDisc(RI.description, color: RoyalColors.teal),
+                title: 'Privacy Policy',
+                onTap: () => openLink(context, session.config.siteUri.resolve('account/privacy/').toString(), inApp: true),
+              ),
+              RoyalTile(
+                leading: const IconDisc(RI.cancel, color: RoyalColors.danger),
+                title: 'Delete account',
+                onTap: () => _deleteAccount(context),
+              ),
+            ],
+          ),
+        ),
         RoyalButton(label: 'Log out', icon: RI.logout, secondary: true, onPressed: home.logout),
         const SizedBox(height: 14),
         Text('Royal Net app ${session.config.appVersion}', textAlign: TextAlign.center,
@@ -118,6 +136,19 @@ class ProfileTab extends StatelessWidget {
       builder: (ctx) => _ProfileForm(session: session, name: user.s('name'), email: user.s('email')),
     );
     if (saved == true) await reload();
+  }
+
+  Future<void> _deleteAccount(BuildContext context) async {
+    final yes = await confirmAsk(
+      context,
+      title: 'Delete your account?',
+      message: 'Your connection will be stopped and your name, mobile number, email and address will be erased. Bill records are kept without your details. This cannot be undone.',
+      yes: 'Continue',
+      danger: true,
+    );
+    if (!yes || !context.mounted) return;
+    final done = await showFormSheet<bool>(context, title: 'Delete account', builder: (ctx) => _DeleteForm(session: session));
+    if (done == true) await home.accountDeleted();
   }
 
   Future<void> _changePassword(BuildContext context) async {
@@ -243,6 +274,66 @@ class _PasswordFormState extends State<_PasswordForm> {
         ),
         const SizedBox(height: 18),
         RoyalButton(label: 'Change password', icon: RI.check, loading: _busy, onPressed: _save),
+      ],
+    );
+  }
+}
+
+class _DeleteForm extends StatefulWidget {
+  const _DeleteForm({required this.session});
+
+  final RoyalAppSession session;
+
+  @override
+  State<_DeleteForm> createState() => _DeleteFormState();
+}
+
+class _DeleteFormState extends State<_DeleteForm> {
+  final _password = TextEditingController();
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.session.post('me/delete-account', {'password': _password.text});
+      if (mounted) Navigator.of(context).pop(true);
+    } on RoyalApiException catch (e) {
+      if (mounted) setState(() => _error = e.errors['password'] ?? e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text(
+          'Enter your password to delete your account.',
+          style: TextStyle(color: RoyalColors.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 12),
+        RoyalField(
+          controller: _password,
+          label: 'Password',
+          icon: RI.lock,
+          password: true,
+          textInputAction: TextInputAction.done,
+          error: _error,
+        ),
+        const SizedBox(height: 18),
+        RoyalButton(label: 'Delete my account', icon: RI.cancel, loading: _busy, onPressed: _delete),
       ],
     );
   }

@@ -61,18 +61,32 @@ jobs:
             sleep 15
           done
           exit 1
-      - name: Show who signed the APK
+      - name: Show who signed the APK and its target API
         run: |
-          SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
-          $SIGNER verify --print-certs ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk | head -3
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          ${BT}apksigner verify --print-certs ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk | head -3
+          ${BT}aapt2 dump badging ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk | grep -E "^package|targetSdkVersion|sdkVersion" || true
+      - name: Build App Bundle for Google Play (client)
+        if: matrix.app == 'client'
+        working-directory: client_app
+        run: |
+          for i in 1 2 3; do
+            flutter build appbundle --release && exit 0
+            echo "Bundle attempt $i failed, retrying..."
+            sleep 15
+          done
+          exit 1
       - name: Name the APK
         run: |
           mkdir -p out
           cp ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk out/royal-net-${{ matrix.app }}-app.apk
+          if [ -f ${{ matrix.app }}_app/build/app/outputs/bundle/release/app-release.aab ]; then
+            cp ${{ matrix.app }}_app/build/app/outputs/bundle/release/app-release.aab out/royal-net-${{ matrix.app }}-app.aab
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: royal-net-${{ matrix.app }}-apk
-          path: out/*.apk
+          path: out/*
 
 
   release:
@@ -98,7 +112,7 @@ jobs:
             Install: download the APK on the phone and allow "Install unknown apps" for your browser.
           prerelease: true
           make_latest: false
-          files: apks/*.apk
+          files: apks/*
 
   ios:
     name: iOS build check (${{ matrix.app }}, unsigned)

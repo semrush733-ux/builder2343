@@ -99,6 +99,17 @@ class ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
     _toLogin('You have logged out.');
   }
 
+  /// The customer deleted their account: forget everything on this phone.
+  Future<void> accountDeleted() async {
+    try {
+      await RoyalNotifier.stop(s);
+    } catch (_) {}
+    try {
+      await s.store.clear();
+    } catch (_) {}
+    _toLogin('Your account has been deleted.');
+  }
+
   /// Something changed (payment sent, package requested): refresh every tab.
   void refreshAll() {
     _homeKey.currentState?.reload();

@@ -36,6 +36,8 @@ class _BootScreenState extends State<BootScreen> {
   Future<void> _start() async {
     setState(() => _error = null);
     final started = DateTime.now();
+    await RoyalSiteMove.load();
+    await RoyalSiteMove.follow(widget.config);
     final token = await _store.readToken();
     Widget next;
     if (token == null) {

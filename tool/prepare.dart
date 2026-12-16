@@ -32,6 +32,7 @@ Future<void> main(List<String> args) async {
   _patchAndroid(dir, label);
   _patchSigning(dir);
   _patchDesugaring(dir);
+  _patchSdk(dir);
   _addNotificationIcon(root, dir);
   _patchIos(dir, label);
 
@@ -93,6 +94,17 @@ void _patchSigning(Directory dir) {
 }
 
 /// flutter_local_notifications needs Java 8+ library desugaring.
+/// Google Play needs new apps to target Android 16 (API 36) or newer.
+void _patchSdk(Directory dir) {
+  final f = File('${dir.path}/android/app/build.gradle.kts');
+  if (!f.existsSync()) return;
+  var s = f.readAsStringSync();
+  s = s.replaceFirst('compileSdk = flutter.compileSdkVersion', 'compileSdk = maxOf(flutter.compileSdkVersion, 36)');
+  s = s.replaceFirst('targetSdk = flutter.targetSdkVersion', 'targetSdk = maxOf(flutter.targetSdkVersion, 36)');
+  f.writeAsStringSync(s);
+  stdout.writeln('Android: target API 36 or newer.');
+}
+
 void _patchDesugaring(Directory dir) {
   final f = File('${dir.path}/android/app/build.gradle.kts');
   if (!f.existsSync()) return;
