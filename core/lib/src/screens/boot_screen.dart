@@ -22,10 +22,23 @@ class BootScreen extends StatefulWidget {
   State<BootScreen> createState() => _BootScreenState();
 }
 
-class _BootScreenState extends State<BootScreen> {
+class _BootScreenState extends State<BootScreen> with SingleTickerProviderStateMixin {
+  /// Opening animation: badge pops in, name rises, credit fades in.
+  late final AnimationController _intro =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..forward();
+
   late final RoyalApi _api = RoyalApi(widget.config);
   late final RoyalStore _store = RoyalStore(widget.config.appParam);
   String? _error;
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
+
+  Animation<double> _step(double from, double to, [Curve curve = Curves.easeOutCubic]) =>
+      CurvedAnimation(parent: _intro, curve: Interval(from, to, curve: curve));
 
   @override
   void initState() {
@@ -56,7 +69,7 @@ class _BootScreenState extends State<BootScreen> {
       }
     }
     // Let the intro animation be seen for a moment.
-    final wait = const Duration(milliseconds: 1100) - DateTime.now().difference(started);
+    final wait = const Duration(milliseconds: 2600) - DateTime.now().difference(started);
     if (wait > Duration.zero) await Future<void>.delayed(wait);
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
@@ -73,15 +86,35 @@ class _BootScreenState extends State<BootScreen> {
     return Scaffold(
       body: RoyalBackground(
         child: SafeArea(
-          child: Center(
+          child: Stack(
+           children: [
+            Center(
             child: Padding(
               padding: const EdgeInsets.all(28),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  RoyalEmblem(size: 130, admin: widget.config.isAdmin),
+                  AnimatedBuilder(
+                    animation: _intro,
+                    builder: (_, child) {
+                      final t = _step(0, .45, Curves.elasticOut).value;
+                      final spin = (1 - _step(0, .4).value) * -0.6;
+                      return Opacity(
+                        opacity: _step(0, .2).value,
+                        child: Transform.rotate(angle: spin, child: Transform.scale(scale: 0.3 + 0.7 * t, child: child)),
+                      );
+                    },
+                    child: RoyalEmblem(size: 130, admin: widget.config.isAdmin),
+                  ),
                   const SizedBox(height: 18),
-                  RoyalWordmark(size: 36, subtitle: widget.config.isAdmin ? 'ADMIN PANEL' : 'FAST · STABLE · ROYAL'),
+                  AnimatedBuilder(
+                    animation: _intro,
+                    builder: (_, child) {
+                      final t = _step(.3, .6).value;
+                      return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 24 * (1 - t)), child: child));
+                    },
+                    child: RoyalWordmark(size: 36, subtitle: widget.config.isAdmin ? 'ADMIN PANEL' : 'FAST · STABLE · ROYAL'),
+                  ),
                   const SizedBox(height: 40),
                   if (_error == null)
                     const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.4))
@@ -97,8 +130,60 @@ class _BootScreenState extends State<BootScreen> {
               ),
             ),
           ),
+            Positioned(
+              left: 24,
+              right: 24,
+              bottom: 22,
+              child: AnimatedBuilder(
+                animation: _intro,
+                builder: (_, child) {
+                  final t = _step(.55, .9).value;
+                  return Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 14 * (1 - t)), child: child));
+                },
+                child: const _Credit(),
+              ),
+            ),
+           ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// "Developed by BWP Experts Limited" at the bottom of the opening screen.
+class _Credit extends StatelessWidget {
+  const _Credit();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 46,
+          height: 2,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(2),
+            gradient: const LinearGradient(colors: [Colors.transparent, RoyalColors.goldLight, Colors.transparent]),
+          ),
+        ),
+        const Text(
+          'DEVELOPED BY',
+          style: TextStyle(color: RoyalColors.muted, fontSize: 10.5, letterSpacing: 2.4, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 4),
+        ShaderMask(
+          shaderCallback: (r) => const LinearGradient(
+            colors: [RoyalColors.goldLight, Color(0xFFFFF1C1), RoyalColors.goldLight],
+          ).createShader(r),
+          child: const Text(
+            'BWP Experts Limited',
+            style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: .4),
+          ),
+        ),
+      ],
     );
   }
 }

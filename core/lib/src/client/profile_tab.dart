@@ -123,7 +123,7 @@ class ProfileTab extends StatelessWidget {
         ),
         RoyalButton(label: 'Log out', icon: RI.logout, secondary: true, onPressed: home.logout),
         const SizedBox(height: 14),
-        Text('Royal Net app ${session.config.appVersion}', textAlign: TextAlign.center,
+        Text('Royal Net app ${session.config.appVersion} · Developed by BWP Experts Limited', textAlign: TextAlign.center,
             style: const TextStyle(color: RoyalColors.muted, fontSize: 12)),
       ],
     );
