@@ -28,7 +28,15 @@ jobs:
         run: dart tool/prepare.dart ${{ matrix.app }}
       - name: Build APK
         working-directory: ${{ matrix.app }}_app
-        run: flutter build apk --release
+        # Retries when a download on the build server breaks (e.g. the Android NDK).
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release && exit 0
+            echo "Build attempt $i failed, retrying..."
+            rm -rf "$ANDROID_HOME"/ndk/*.tmp "$ANDROID_HOME"/.temp 2>/dev/null || true
+            sleep 15
+          done
+          exit 1
       - name: Name the APK
         run: |
           mkdir -p out
