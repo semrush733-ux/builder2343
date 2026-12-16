@@ -26,6 +26,25 @@ jobs:
           cache: true
       - name: Prepare app
         run: dart tool/prepare.dart ${{ matrix.app }}
+      - name: Use the Royal Net signing key (GitHub secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No signing secrets: the APK is signed with a temporary key."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > ${{ matrix.app }}_app/android/app/upload.jks
+          {
+            echo "storeFile=upload.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > ${{ matrix.app }}_app/android/key.properties
+          echo "Signing with the Royal Net key."
       - name: Check the Dart code
         working-directory: core
         run: |

@@ -30,6 +30,7 @@ Future<void> main(List<String> args) async {
   }
 
   _patchAndroid(dir, label);
+  _patchSigning(dir);
   _patchIos(dir, label);
 
   await _run('flutter', ['pub', 'get'], dir);
@@ -47,6 +48,43 @@ void _patchAndroid(Directory dir, String label) {
   s = s.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="$label"');
   f.writeAsStringSync(s);
   stdout.writeln('Android: name "$label", internet permission set.');
+}
+
+/// Release signing: uses android/key.properties when it exists (written by the
+/// build from the GitHub secrets), otherwise Flutter's debug key.
+void _patchSigning(Directory dir) {
+  final f = File('${dir.path}/android/app/build.gradle.kts');
+  if (!f.existsSync()) return;
+  var s = f.readAsStringSync();
+  if (s.contains('keystorePropertiesFile')) return;
+  s = 'import java.io.FileInputStream\nimport java.util.Properties\n\n$s';
+  s = s.replaceFirst(
+    'android {',
+    'val keystoreProperties = Properties()\n'
+        'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+        'if (keystorePropertiesFile.exists()) {\n'
+        '    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n'
+        '}\n\n'
+        'android {',
+  );
+  s = s.replaceFirst(
+    RegExp(r'\n(\s*)buildTypes \{'),
+    '\n    signingConfigs {\n'
+        '        create("release") {\n'
+        '            keyAlias = keystoreProperties["keyAlias"] as String?\n'
+        '            keyPassword = keystoreProperties["keyPassword"] as String?\n'
+        '            storeFile = keystoreProperties["storeFile"]?.let { file(it as String) }\n'
+        '            storePassword = keystoreProperties["storePassword"] as String?\n'
+        '        }\n'
+        '    }\n\n'
+        '    buildTypes {',
+  );
+  s = s.replaceFirst(
+    'signingConfig = signingConfigs.getByName("debug")',
+    'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+  );
+  f.writeAsStringSync(s);
+  stdout.writeln('Android: release signing ready (used when key.properties exists).');
 }
 
 void _patchIos(Directory dir, String label) {
