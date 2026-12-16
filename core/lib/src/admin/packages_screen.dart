@@ -5,6 +5,7 @@ import '../app/json.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Internet packages: add, edit, hide, delete.
 class PackagesScreen extends StatefulWidget {
@@ -29,11 +30,11 @@ class _PackagesScreenState extends State<PackagesScreen> {
         children: [
           ActionForm(
             fields: [
-              FieldSpec('name', 'Name', icon: Icons.label_rounded, initial: p?.s('name') ?? '', help: 'e.g. Home 10'),
-              FieldSpec('speed', 'Speed (Mbps)', kind: FieldKind.number, icon: Icons.speed_rounded, initial: p == null ? '' : '${p.n('speed')}'),
-              FieldSpec('price', 'Monthly price', kind: FieldKind.number, icon: Icons.payments_rounded, initial: p == null ? '' : '${p.amount('price')}'),
-              FieldSpec('features', 'Features (one per line)', kind: FieldKind.multiline, icon: Icons.list_rounded, initial: p?.s('features_raw') ?? ''),
-              FieldSpec('sort_order', 'Order in list', kind: FieldKind.number, icon: Icons.sort_rounded, initial: p == null ? '0' : '${p.n('sort_order')}'),
+              FieldSpec('name', 'Name', icon: RI.label, initial: p?.s('name') ?? '', help: 'e.g. Home 10'),
+              FieldSpec('speed', 'Speed (Mbps)', kind: FieldKind.number, icon: RI.speed, initial: p == null ? '' : '${p.n('speed')}'),
+              FieldSpec('price', 'Monthly price', kind: FieldKind.number, icon: RI.payments, initial: p == null ? '' : '${p.amount('price')}'),
+              FieldSpec('features', 'Features (one per line)', kind: FieldKind.multiline, icon: RI.list, initial: p?.s('features_raw') ?? ''),
+              FieldSpec('sort_order', 'Order in list', kind: FieldKind.number, icon: RI.sort, initial: p == null ? '0' : '${p.n('sort_order')}'),
               FieldSpec('is_popular', 'Mark as popular', kind: FieldKind.toggle, initial: (p?.b('popular') ?? false) ? '1' : ''),
               FieldSpec('active', 'Show to customers', kind: FieldKind.toggle, initial: (p == null || p.s('status') == 'active') ? '1' : ''),
               if (p != null)
@@ -56,7 +57,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
                 final res = await runAction(ctx, () => s.post('admin/packages/${p.n('id')}/delete'));
                 if (res != null && ctx.mounted) Navigator.of(ctx).pop(res);
               },
-              icon: const Icon(Icons.delete_rounded, color: RoyalColors.danger),
+              icon: const RIcon(RI.delete, color: RoyalColors.danger),
               label: const Text('Delete package', style: TextStyle(color: RoyalColors.danger)),
             ),
         ],
@@ -76,7 +77,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
         backgroundColor: RoyalColors.gold,
         foregroundColor: RoyalColors.navy,
         onPressed: () => _edit(null),
-        icon: const Icon(Icons.add_rounded),
+        icon: const RIcon(RI.add),
         label: const Text('New package', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Loader(
@@ -86,7 +87,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
           children: [
             for (final p in d.list('packages'))
               RoyalTile(
-                leading: IconDisc(Icons.speed_rounded, color: p.s('status') == 'active' ? RoyalColors.gold : RoyalColors.muted),
+                leading: IconDisc(RI.speed, color: p.s('status') == 'active' ? RoyalColors.gold : RoyalColors.muted),
                 title: '${p.n('speed')} Mbps · ${p.s('name')}',
                 subtitle: '${p.money('price')}/month${p.s('status') == 'hidden' ? ' · hidden' : ''}',
                 trailing: p.b('popular') ? const StatusPill('due', 'Popular') : null,

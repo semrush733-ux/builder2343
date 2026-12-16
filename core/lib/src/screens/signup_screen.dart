@@ -13,6 +13,7 @@ import '../widgets/royal_wordmark.dart';
 import 'auth_layout.dart';
 import '../app/home_router.dart';
 import 'verify_screen.dart';
+import '../app/ricons.dart';
 
 /// Sign up and request a connection, with the same rules as the website.
 class SignupScreen extends StatefulWidget {
@@ -114,11 +115,11 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
-  Widget _section(String title, IconData icon) => Padding(
+  Widget _section(String title, String icon) => Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 12),
         child: Row(
           children: [
-            Icon(icon, color: RoyalColors.gold, size: 20),
+            RIcon(icon, color: RoyalColors.gold, size: 20),
             const SizedBox(width: 8),
             Text(title,
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16, letterSpacing: 0.3)),
@@ -146,7 +147,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     children: [
                       FormAlert(_loadError!),
                       const SizedBox(height: 16),
-                      RoyalButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: _load),
+                      RoyalButton(label: 'Try again', icon: RI.refresh, onPressed: _load),
                     ],
                   ),
           )
@@ -159,11 +160,11 @@ class _SignupScreenState extends State<SignupScreen> {
                   const AuthHeading('Get a connection', 'Create your account. Our team will contact you to set up your internet.'),
                   const SizedBox(height: 18),
                   if (_formError != null) ...[FormAlert(_formError!), const SizedBox(height: 14)],
-                  _section('Your details', Icons.person_rounded),
+                  _section('Your details', RI.person),
                   RoyalField(
                     controller: _name,
                     label: 'Full name',
-                    icon: Icons.badge_rounded,
+                    icon: RI.badge,
                     autofillHints: const [AutofillHints.name],
                     error: _errors['name'],
                   ),
@@ -172,7 +173,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     controller: _phone,
                     label: 'Mobile number',
                     hint: '0300-1234567',
-                    icon: Icons.phone_iphone_rounded,
+                    icon: RI.phoneIphone,
                     keyboardType: TextInputType.phone,
                     autofillHints: const [AutofillHints.telephoneNumber],
                     error: _errors['phone'],
@@ -182,7 +183,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     controller: _email,
                     label: 'Email',
                     hint: 'name@gmail.com',
-                    icon: Icons.alternate_email_rounded,
+                    icon: RI.alternateEmail,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     error: _errors['email'],
@@ -191,15 +192,15 @@ class _SignupScreenState extends State<SignupScreen> {
                   RoyalField(
                     controller: _password,
                     label: 'Password (at least 6 characters)',
-                    icon: Icons.lock_rounded,
+                    icon: RI.lock,
                     password: true,
                     autofillHints: const [AutofillHints.newPassword],
                     error: _errors['password'],
                   ),
                   const SizedBox(height: 20),
-                  _section('Installation address', Icons.home_rounded),
+                  _section('Installation address', RI.home),
                   if (info.areas.isEmpty)
-                    RoyalField(controller: _areaText, label: 'Area', icon: Icons.map_rounded, error: _errors['area'])
+                    RoyalField(controller: _areaText, label: 'Area', icon: RI.map, error: _errors['area'])
                   else
                     _AreaPicker(
                       areas: info.areas,
@@ -212,7 +213,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     controller: _address,
                     label: 'Full address',
                     hint: 'House, street, block',
-                    icon: Icons.location_on_rounded,
+                    icon: RI.locationOn,
                     maxLines: 3,
                     keyboardType: TextInputType.streetAddress,
                     autofillHints: const [AutofillHints.fullStreetAddress],
@@ -223,7 +224,7 @@ class _SignupScreenState extends State<SignupScreen> {
             ),
           ),
           const SizedBox(height: 22),
-          _section('Choose your package', Icons.speed_rounded),
+          _section('Choose your package', RI.speed),
           if (info.packages.isEmpty)
             const Text('No packages are available right now. Please contact us.', style: TextStyle(color: RoyalColors.muted))
           else
@@ -247,7 +248,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   controller: _note,
                   label: 'Note for our team (optional)',
                   hint: 'Best time to visit, landmark…',
-                  icon: Icons.edit_note_rounded,
+                  icon: RI.editNote,
                   maxLines: 3,
                   textInputAction: TextInputAction.newline,
                   keyboardType: TextInputType.multiline,
@@ -255,7 +256,7 @@ class _SignupScreenState extends State<SignupScreen> {
                 const SizedBox(height: 18),
                 RoyalButton(
                   label: 'Create account',
-                  icon: Icons.workspace_premium_rounded,
+                  icon: RI.workspacePremium,
                   loading: _busy,
                   onPressed: info.packages.isEmpty ? null : _submit,
                 ),
@@ -304,7 +305,7 @@ class _AreaPicker extends StatelessWidget {
               ),
               for (final a in areas)
                 ListTile(
-                  leading: Icon(a == value ? Icons.check_circle_rounded : Icons.place_rounded,
+                  leading: RIcon(a == value ? RI.checkCircle : RI.place,
                       color: a == value ? RoyalColors.gold : RoyalColors.muted),
                   title: Text(a, style: const TextStyle(color: RoyalColors.ink)),
                   onTap: () => Navigator.of(ctx).pop(a),
@@ -334,8 +335,8 @@ class _AreaPicker extends StatelessWidget {
             fillColor: RoyalColors.night.withValues(alpha: 0.55),
             labelStyle: const TextStyle(color: RoyalColors.muted),
             floatingLabelStyle: const TextStyle(color: RoyalColors.gold, fontWeight: FontWeight.w600),
-            prefixIcon: const Icon(Icons.map_rounded, color: RoyalColors.gold),
-            suffixIcon: const Icon(Icons.expand_more_rounded, color: RoyalColors.muted),
+            prefixIcon: const RIcon(RI.map, color: RoyalColors.gold),
+            suffixIcon: const RIcon(RI.expandMore, color: RoyalColors.muted),
             errorStyle: const TextStyle(color: RoyalColors.danger),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),

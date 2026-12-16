@@ -8,6 +8,7 @@ import '../widgets/glass_card.dart';
 import '../widgets/royal_background.dart';
 import '../widgets/royal_button.dart';
 import 'json.dart';
+import 'ricons.dart';
 
 /* -------------------------------------------------------------------------- */
 /* Page scaffolding                                                            */
@@ -59,7 +60,7 @@ class RoyalNavBar extends StatelessWidget {
 
   final int index;
   final ValueChanged<int> onTap;
-  final List<(IconData, String, int)> items; // icon, label, badge count
+  final List<(String, String, int)> items; // icon, label, badge count
 
   @override
   Widget build(BuildContext context) {
@@ -82,12 +83,12 @@ class RoyalNavBar extends StatelessWidget {
               icon: Badge(
                 isLabelVisible: it.$3 > 0,
                 label: Text('${it.$3}'),
-                child: Icon(it.$1, color: RoyalColors.muted),
+                child: RIcon(it.$1, color: RoyalColors.muted),
               ),
               selectedIcon: Badge(
                 isLabelVisible: it.$3 > 0,
                 label: Text('${it.$3}'),
-                child: Icon(it.$1, color: RoyalColors.navy),
+                child: RIcon(it.$1, color: RoyalColors.navy),
               ),
               label: it.$2,
             ),
@@ -208,11 +209,11 @@ class ErrorRetry extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.wifi_off_rounded, color: RoyalColors.gold, size: 52),
+            const RIcon(RI.wifiOff, color: RoyalColors.gold, size: 52),
             const SizedBox(height: 14),
             Text(message, textAlign: TextAlign.center, style: const TextStyle(color: RoyalColors.ink, height: 1.4)),
             const SizedBox(height: 18),
-            SizedBox(width: 210, child: RoyalButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: onRetry)),
+            SizedBox(width: 210, child: RoyalButton(label: 'Try again', icon: RI.refresh, onPressed: onRetry)),
           ],
         ),
       ),
@@ -223,7 +224,7 @@ class ErrorRetry extends StatelessWidget {
 class EmptyState extends StatelessWidget {
   const EmptyState({super.key, required this.icon, required this.text});
 
-  final IconData icon;
+  final String icon;
   final String text;
 
   @override
@@ -232,7 +233,7 @@ class EmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
       child: Column(
         children: [
-          Icon(icon, size: 46, color: RoyalColors.muted.withValues(alpha: 0.7)),
+          RIcon(icon, size: 46, color: RoyalColors.muted.withValues(alpha: 0.7)),
           const SizedBox(height: 12),
           Text(text, textAlign: TextAlign.center, style: const TextStyle(color: RoyalColors.muted)),
         ],
@@ -250,7 +251,7 @@ class Section extends StatelessWidget {
   const Section({super.key, this.title, this.icon, this.trailing, required this.child, this.padding});
 
   final String? title;
-  final IconData? icon;
+  final String? icon;
   final Widget? trailing;
   final Widget child;
   final EdgeInsets? padding;
@@ -267,7 +268,7 @@ class Section extends StatelessWidget {
             if (title != null) ...[
               Row(
                 children: [
-                  if (icon != null) ...[Icon(icon, color: RoyalColors.gold, size: 20), const SizedBox(width: 8)],
+                  if (icon != null) ...[RIcon(icon, color: RoyalColors.gold, size: 20), const SizedBox(width: 8)],
                   Expanded(
                     child: Text(title!,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16.5)),
@@ -305,6 +306,8 @@ class StatusPill extends StatelessWidget {
         return RoyalColors.gold;
       case 'review':
         return const Color(0xFFA78BFA);
+      case 'credit':
+        return RoyalColors.teal;
       case 'suspended':
         return const Color(0xFFFB923C);
       case 'overdue':
@@ -376,7 +379,7 @@ class InfoRow extends StatelessWidget {
               },
               child: const Padding(
                 padding: EdgeInsets.only(left: 8, top: 1),
-                child: Icon(Icons.copy_rounded, size: 17, color: RoyalColors.gold),
+                child: RIcon(RI.copy, size: 17, color: RoyalColors.gold),
               ),
             ),
         ],
@@ -400,7 +403,7 @@ class StatTile extends StatelessWidget {
   final String label;
   final String value;
   final String sub;
-  final IconData icon;
+  final String icon;
   final Color color;
   final VoidCallback? onTap;
 
@@ -420,7 +423,7 @@ class StatTile extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [Color(0xFF1C2C72), Color(0xFF0E1645)],
             ),
-            border: Border.all(color: color.withValues(alpha: 0.35)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
             boxShadow: [
               BoxShadow(color: Colors.black.withValues(alpha: 0.45), blurRadius: 16, offset: const Offset(0, 10)),
               BoxShadow(color: color.withValues(alpha: 0.12), blurRadius: 18, spreadRadius: -4),
@@ -429,15 +432,7 @@ class StatTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  color: color.withValues(alpha: 0.16),
-                ),
-                child: Icon(icon, color: color, size: 20),
-              ),
+              IconDisc(icon, color: color, size: 38),
               const SizedBox(height: 10),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -532,7 +527,7 @@ class RoyalTile extends StatelessWidget {
                   ),
                 ),
                 if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-                if (onTap != null) const Icon(Icons.chevron_right_rounded, color: RoyalColors.muted),
+                if (onTap != null) const RIcon(RI.chevronRight, color: RoyalColors.muted),
               ],
             ),
           ),
@@ -542,21 +537,116 @@ class RoyalTile extends StatelessWidget {
   }
 }
 
-/// Round icon in a coloured disc.
+/// App-style icon: a solid colour squircle with a soft 3D shine and a crisp glyph.
 class IconDisc extends StatelessWidget {
   const IconDisc(this.icon, {super.key, this.color = RoyalColors.gold, this.size = 40});
 
-  final IconData icon;
+  final String icon;
   final Color color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final hsl = HSLColor.fromColor(color);
+    final top = hsl.withLightness((hsl.lightness + 0.12).clamp(0.0, 1.0).toDouble()).toColor();
+    final bottom = hsl.withLightness((hsl.lightness - 0.16).clamp(0.0, 1.0).toDouble()).toColor();
+    final glyph = color.computeLuminance() > 0.45 ? RoyalColors.navy : Colors.white;
+    final r = size * 0.3;
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.16)),
-      child: Icon(icon, color: color, size: size * 0.5),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(r),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]),
+        boxShadow: [
+          BoxShadow(color: bottom.withValues(alpha: 0.55), blurRadius: size * 0.3, offset: Offset(0, size * 0.12)),
+        ],
+      ),
+      child: Stack(
+        children: [
+          // Glossy top highlight.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: size * 0.5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(r)),
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white.withValues(alpha: 0.28), Colors.white.withValues(alpha: 0.0)],
+                ),
+              ),
+            ),
+          ),
+          Center(child: RIcon(icon, color: glyph, size: size * 0.52)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A row in a grouped menu: coloured icon tile, title, subtitle, chevron.
+class MenuRow extends StatelessWidget {
+  const MenuRow({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.subtitle = '',
+    this.onTap,
+    this.badge = 0,
+    this.last = false,
+  });
+
+  final String icon;
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final int badge;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        decoration: BoxDecoration(
+          border: last ? null : Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.07))),
+        ),
+        child: Row(
+          children: [
+            IconDisc(icon, color: color, size: 42),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15.5)),
+                  if (subtitle.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(subtitle, style: const TextStyle(color: RoyalColors.muted, fontSize: 12.5)),
+                    ),
+                ],
+              ),
+            ),
+            if (badge > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                margin: const EdgeInsets.only(right: 6),
+                decoration: BoxDecoration(color: RoyalColors.danger, borderRadius: BorderRadius.circular(20)),
+                child: Text('$badge', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+              ),
+            const RIcon(RI.chevronRight, color: RoyalColors.muted, size: 20),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -604,7 +694,7 @@ class FilterChips extends StatelessWidget {
 class QuickAction extends StatelessWidget {
   const QuickAction({super.key, required this.icon, required this.label, required this.onTap, this.color = RoyalColors.gold});
 
-  final IconData icon;
+  final String icon;
   final String label;
   final VoidCallback onTap;
   final Color color;
@@ -621,13 +711,13 @@ class QuickAction extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             color: Colors.white.withValues(alpha: 0.06),
-            border: Border.all(color: color.withValues(alpha: 0.3)),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(height: 6),
+              IconDisc(icon, color: color, size: 40),
+              const SizedBox(height: 8),
               Text(label,
                   textAlign: TextAlign.center,
                   maxLines: 2,
@@ -746,7 +836,7 @@ class RoyalPicker extends StatelessWidget {
   });
 
   final String label;
-  final IconData icon;
+  final String icon;
   final List<(String, String)> options; // value, label
   final String? value;
   final ValueChanged<String> onChanged;
@@ -771,7 +861,7 @@ class RoyalPicker extends StatelessWidget {
               ),
               for (final o in options)
                 ListTile(
-                  leading: Icon(o.$1 == value ? Icons.check_circle_rounded : Icons.circle_outlined,
+                  leading: RIcon(o.$1 == value ? RI.checkCircle : RI.circle,
                       color: o.$1 == value ? RoyalColors.gold : RoyalColors.muted),
                   title: Text(o.$2, style: const TextStyle(color: RoyalColors.ink)),
                   onTap: () => Navigator.of(ctx).pop(o.$1),
@@ -796,7 +886,7 @@ class RoyalPicker extends StatelessWidget {
       child: InputDecorator(
         isEmpty: shown.isEmpty,
         decoration: royalInputDecoration(label, icon, error: error)
-            .copyWith(suffixIcon: const Icon(Icons.expand_more_rounded, color: RoyalColors.muted)),
+            .copyWith(suffixIcon: const RIcon(RI.expandMore, color: RoyalColors.muted)),
         child: Text(shown, style: const TextStyle(color: RoyalColors.ink, fontSize: 16)),
       ),
     );
@@ -829,7 +919,7 @@ class RoyalDateField extends StatelessWidget {
       },
       child: InputDecorator(
         isEmpty: value.isEmpty,
-        decoration: royalInputDecoration(label, Icons.event_rounded, error: error),
+        decoration: royalInputDecoration(label, RI.event, error: error),
         child: Text(value.isEmpty ? '' : niceDate(value), style: const TextStyle(color: RoyalColors.ink, fontSize: 16)),
       ),
     );
@@ -860,7 +950,7 @@ class RoyalSwitch extends StatelessWidget {
 }
 
 /// Decoration matching RoyalField.
-InputDecoration royalInputDecoration(String label, IconData icon, {String? error}) {
+InputDecoration royalInputDecoration(String label, String icon, {String? error}) {
   OutlineInputBorder border(Color c, [double w = 1]) =>
       OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: c, width: w));
   return InputDecoration(
@@ -872,7 +962,7 @@ InputDecoration royalInputDecoration(String label, IconData icon, {String? error
     labelStyle: const TextStyle(color: RoyalColors.muted),
     floatingLabelStyle: const TextStyle(color: RoyalColors.gold, fontWeight: FontWeight.w600),
     errorStyle: const TextStyle(color: RoyalColors.danger),
-    prefixIcon: Icon(icon, color: RoyalColors.gold),
+    prefixIcon: RIcon(icon, color: RoyalColors.gold),
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     enabledBorder: border(Colors.white.withValues(alpha: 0.12)),
     focusedBorder: border(RoyalColors.gold, 1.6),
@@ -1018,7 +1108,7 @@ Future<void> showCredentials(BuildContext context, Json creds) {
           FilledButton.icon(
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF25D366), foregroundColor: Colors.white),
             onPressed: () => openLink(context, creds.s('whatsapp')),
-            icon: const Icon(Icons.chat_rounded),
+            icon: const RIcon(RI.chat),
             label: const Text('WhatsApp'),
           ),
         TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Done', style: TextStyle(color: RoyalColors.muted))),

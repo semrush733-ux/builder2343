@@ -5,6 +5,7 @@ import '../app/json.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Bank, JazzCash, Easypaisa and Raast accounts customers pay into.
 class AccountsScreen extends StatefulWidget {
@@ -32,13 +33,13 @@ class _AccountsScreenState extends State<AccountsScreen> {
         children: [
           ActionForm(
             fields: [
-              FieldSpec('type', 'Type', kind: FieldKind.picker, icon: Icons.category_rounded, options: types, initial: a?.s('type') ?? 'bank'),
-              FieldSpec('name', 'Bank or wallet name', icon: Icons.account_balance_rounded, initial: a?.s('name') ?? '', help: 'e.g. Meezan Bank'),
-              FieldSpec('title', 'Account title', icon: Icons.badge_rounded, initial: a?.s('title') ?? ''),
-              FieldSpec('number', 'Account or mobile number', icon: Icons.numbers_rounded, initial: a?.s('number') ?? ''),
-              FieldSpec('iban', 'IBAN (optional)', icon: Icons.tag_rounded, initial: a?.s('iban') ?? ''),
-              FieldSpec('note', 'Note for customers (optional)', icon: Icons.notes_rounded, initial: a?.s('note') ?? ''),
-              FieldSpec('sort_order', 'Order in list', kind: FieldKind.number, icon: Icons.sort_rounded, initial: a == null ? '0' : '${a.n('sort_order')}'),
+              FieldSpec('type', 'Type', kind: FieldKind.picker, icon: RI.category, options: types, initial: a?.s('type') ?? 'bank'),
+              FieldSpec('name', 'Bank or wallet name', icon: RI.accountBalance, initial: a?.s('name') ?? '', help: 'e.g. Meezan Bank'),
+              FieldSpec('title', 'Account title', icon: RI.badge, initial: a?.s('title') ?? ''),
+              FieldSpec('number', 'Account or mobile number', icon: RI.numbers, initial: a?.s('number') ?? ''),
+              FieldSpec('iban', 'IBAN (optional)', icon: RI.tag, initial: a?.s('iban') ?? ''),
+              FieldSpec('note', 'Note for customers (optional)', icon: RI.notes, initial: a?.s('note') ?? ''),
+              FieldSpec('sort_order', 'Order in list', kind: FieldKind.number, icon: RI.sort, initial: a == null ? '0' : '${a.n('sort_order')}'),
               FieldSpec('active', 'Show to customers', kind: FieldKind.toggle, initial: (a == null || a.s('status') == 'active') ? '1' : ''),
             ],
             submitLabel: 'Save account',
@@ -52,7 +53,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 final res = await runAction(ctx, () => s.post('admin/accounts/${a.n('id')}/delete'));
                 if (res != null && ctx.mounted) Navigator.of(ctx).pop(res);
               },
-              icon: const Icon(Icons.delete_rounded, color: RoyalColors.danger),
+              icon: const RIcon(RI.delete, color: RoyalColors.danger),
               label: const Text('Delete account', style: TextStyle(color: RoyalColors.danger)),
             ),
         ],
@@ -72,7 +73,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
         backgroundColor: RoyalColors.gold,
         foregroundColor: RoyalColors.navy,
         onPressed: () => _edit(null),
-        icon: const Icon(Icons.add_rounded),
+        icon: const RIcon(RI.add),
         label: const Text('New account', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Loader(
@@ -81,10 +82,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
         builder: (ctx, d, reload) => PageList(
           children: [
             if (d.list('accounts').isEmpty)
-              const EmptyState(icon: Icons.account_balance_wallet_rounded, text: 'Add the accounts customers pay into. They see them with every bill.'),
+              const EmptyState(icon: RI.accountBalanceWallet, text: 'Add the accounts customers pay into. They see them with every bill.'),
             for (final a in d.list('accounts'))
               RoyalTile(
-                leading: IconDisc(Icons.account_balance_wallet_rounded, color: a.s('status') == 'active' ? RoyalColors.gold : RoyalColors.muted),
+                leading: IconDisc(RI.accountBalanceWallet, color: a.s('status') == 'active' ? RoyalColors.gold : RoyalColors.muted),
                 title: a.s('label'),
                 subtitle: '${a.s('type_label')}${a.s('title').isEmpty ? '' : ' · ${a.s('title')}'}${a.s('status') == 'active' ? '' : ' · hidden'}',
                 onTap: () => _edit(a),

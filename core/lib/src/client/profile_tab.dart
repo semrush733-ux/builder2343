@@ -9,6 +9,7 @@ import '../widgets/royal_button.dart';
 import '../widgets/royal_emblem.dart';
 import '../widgets/royal_field.dart';
 import 'client_home.dart';
+import '../app/ricons.dart';
 
 /// Name, email, password, help and log out.
 class ProfileTab extends StatelessWidget {
@@ -33,7 +34,7 @@ class ProfileTab extends StatelessWidget {
         const SizedBox(height: 18),
         Section(
           title: 'Your details',
-          icon: Icons.person_rounded,
+          icon: RI.person,
           trailing: TextButton(
             onPressed: () => _editProfile(context, user),
             child: const Text('Edit', style: TextStyle(color: RoyalColors.goldLight, fontWeight: FontWeight.w800)),
@@ -63,46 +64,46 @@ class ProfileTab extends StatelessWidget {
         ),
         Section(
           title: 'Security',
-          icon: Icons.lock_rounded,
+          icon: RI.lock,
           child: RoyalButton(
             secondary: true,
             label: 'Change password',
-            icon: Icons.password_rounded,
+            icon: RI.password,
             onPressed: () => _changePassword(context),
           ),
         ),
         Section(
           title: 'Help',
-          icon: Icons.support_agent_rounded,
+          icon: RI.supportAgent,
           child: Column(
             children: [
               if (support.s('whatsapp').isNotEmpty)
                 RoyalTile(
-                  leading: const IconDisc(Icons.chat_rounded, color: Color(0xFF25D366)),
+                  leading: const IconDisc(RI.chat, color: Color(0xFF25D366)),
                   title: 'WhatsApp us',
                   onTap: () => openLink(context, support.s('whatsapp')),
                 ),
               if (support.s('phone').isNotEmpty)
                 RoyalTile(
-                  leading: const IconDisc(Icons.call_rounded, color: RoyalColors.blue),
+                  leading: const IconDisc(RI.call, color: RoyalColors.blue),
                   title: 'Call ${support.s('phone')}',
                   onTap: () => openLink(context, 'tel:${support.s('phone')}'),
                 ),
               if (support.s('email').isNotEmpty)
                 RoyalTile(
-                  leading: const IconDisc(Icons.mail_rounded),
+                  leading: const IconDisc(RI.mail),
                   title: support.s('email'),
                   onTap: () => openLink(context, 'mailto:${support.s('email')}'),
                 ),
               RoyalTile(
-                leading: const IconDisc(Icons.network_check_rounded),
+                leading: const IconDisc(RI.networkCheck),
                 title: 'Speed test',
                 onTap: () => openLink(context, me.s('speedtest_url'), inApp: true),
               ),
             ],
           ),
         ),
-        RoyalButton(label: 'Log out', icon: Icons.logout_rounded, secondary: true, onPressed: home.logout),
+        RoyalButton(label: 'Log out', icon: RI.logout, secondary: true, onPressed: home.logout),
         const SizedBox(height: 14),
         Text('Royal Net app ${session.config.appVersion}', textAlign: TextAlign.center,
             style: const TextStyle(color: RoyalColors.muted, fontSize: 12)),
@@ -170,17 +171,17 @@ class _ProfileFormState extends State<_ProfileForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RoyalField(controller: _name, label: 'Full name', icon: Icons.badge_rounded, error: _errors['name']),
+        RoyalField(controller: _name, label: 'Full name', icon: RI.badge, error: _errors['name']),
         const SizedBox(height: 12),
         RoyalField(
           controller: _email,
           label: 'Email',
-          icon: Icons.alternate_email_rounded,
+          icon: RI.alternateEmail,
           keyboardType: TextInputType.emailAddress,
           error: _errors['email'],
         ),
         const SizedBox(height: 18),
-        RoyalButton(label: 'Save', icon: Icons.check_rounded, loading: _busy, onPressed: _save),
+        RoyalButton(label: 'Save', icon: RI.check, loading: _busy, onPressed: _save),
       ],
     );
   }
@@ -230,18 +231,18 @@ class _PasswordFormState extends State<_PasswordForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        RoyalField(controller: _current, label: 'Current password', icon: Icons.lock_open_rounded, password: true, error: _errors['current_password']),
+        RoyalField(controller: _current, label: 'Current password', icon: RI.lockOpen, password: true, error: _errors['current_password']),
         const SizedBox(height: 12),
         RoyalField(
           controller: _new,
           label: 'New password (at least 6 characters)',
-          icon: Icons.lock_rounded,
+          icon: RI.lock,
           password: true,
           textInputAction: TextInputAction.done,
           error: _errors['new_password'],
         ),
         const SizedBox(height: 18),
-        RoyalButton(label: 'Change password', icon: Icons.check_rounded, loading: _busy, onPressed: _save),
+        RoyalButton(label: 'Change password', icon: RI.check, loading: _busy, onPressed: _save),
       ],
     );
   }

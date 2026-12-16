@@ -6,6 +6,7 @@ import '../app/ui.dart';
 import '../theme.dart';
 import '../widgets/royal_button.dart';
 import 'pay_screen.dart';
+import '../app/ricons.dart';
 
 /// One bill: amount, items, how to pay, and the payment sent for it.
 class InvoiceScreen extends StatefulWidget {
@@ -69,6 +70,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               const SizedBox(height: 8),
               InfoRow('Issued', inv.date('issue_date')),
               InfoRow('Due date', inv.date('due_date'), strong: true),
+              if (inv.o('credit_until') != null) InfoRow('On credit till', inv.date('credit_until'), strong: true),
               if (period != null) InfoRow('Period', '${period.date('start')} – ${period.date('end')}'),
               if (inv.n('months') > 1) InfoRow('Months', '${inv.n('months')}'),
             ],
@@ -76,7 +78,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         ),
         Section(
           title: 'Details',
-          icon: Icons.list_alt_rounded,
+          icon: RI.listAlt,
           child: Column(
             children: [
               for (final it in inv.list('items')) InfoRow(it.s('label'), it.money('amount')),
@@ -93,7 +95,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
         if (paid != null)
           Section(
             title: 'Paid',
-            icon: Icons.verified_rounded,
+            icon: RI.verified,
             child: Column(
               children: [
                 InfoRow('Paid on', paid.s('at')),
@@ -107,7 +109,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
           if (accounts.isNotEmpty || d.texts('payment_info').isNotEmpty)
             Section(
               title: 'How to pay',
-              icon: Icons.account_balance_wallet_rounded,
+              icon: RI.accountBalanceWallet,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -122,7 +124,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
             ),
           RoyalButton(
             label: 'I have paid – send details',
-            icon: Icons.upload_rounded,
+            icon: RI.upload,
             onPressed: () async {
               final sent = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(builder: (_) => PayScreen(session: widget.session, invoice: inv, accounts: accounts)),
@@ -156,7 +158,7 @@ class _PaymentStatus extends StatelessWidget {
     final rejected = payment.s('status') == 'rejected';
     return Section(
       title: rejected ? 'We could not confirm your payment' : 'Your payment',
-      icon: rejected ? Icons.error_rounded : Icons.hourglass_top_rounded,
+      icon: rejected ? RI.error : RI.hourglassTop,
       trailing: StatusPill(payment.s('status') == 'pending' ? 'review' : payment.s('status'), payment.s('status_label')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,16 +191,16 @@ class _AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
+    String icon;
     switch (a.s('type')) {
       case 'bank':
-        icon = Icons.account_balance_rounded;
+        icon = RI.accountBalance;
         break;
       case 'raast':
-        icon = Icons.send_rounded;
+        icon = RI.send;
         break;
       default:
-        icon = Icons.smartphone_rounded;
+        icon = RI.smartphone;
     }
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

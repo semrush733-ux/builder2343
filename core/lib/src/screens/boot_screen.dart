@@ -10,6 +10,7 @@ import '../widgets/royal_emblem.dart';
 import '../widgets/royal_wordmark.dart';
 import 'login_screen.dart';
 import '../app/home_router.dart';
+import '../app/ricons.dart';
 
 /// First screen: opens the saved session, or shows the login screen.
 class BootScreen extends StatefulWidget {
@@ -87,7 +88,7 @@ class _BootScreenState extends State<BootScreen> {
                     const SizedBox(height: 20),
                     SizedBox(
                       width: 220,
-                      child: RoyalButton(label: 'Try again', icon: Icons.refresh_rounded, onPressed: _start),
+                      child: RoyalButton(label: 'Try again', icon: RI.refresh, onPressed: _start),
                     ),
                   ],
                 ],

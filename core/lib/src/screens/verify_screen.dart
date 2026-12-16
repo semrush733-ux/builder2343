@@ -10,6 +10,7 @@ import '../widgets/royal_button.dart';
 import '../widgets/royal_emblem.dart';
 import 'auth_layout.dart';
 import 'login_screen.dart';
+import '../app/ricons.dart';
 
 /// "Check your email" after sign up, with a resend button.
 class VerifyScreen extends StatefulWidget {
@@ -115,7 +116,7 @@ class _VerifyScreenState extends State<VerifyScreen> {
                   gradient: RoyalColors.goldGradient,
                   boxShadow: [BoxShadow(color: RoyalColors.gold.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 10))],
                 ),
-                child: const Icon(Icons.mark_email_unread_rounded, color: RoyalColors.navy, size: 32),
+                child: const RIcon(RI.markEmailUnread, color: RoyalColors.navy, size: 32),
               ),
               const SizedBox(height: 18),
               AuthHeading(
@@ -127,12 +128,12 @@ class _VerifyScreenState extends State<VerifyScreen> {
                 Text(_message!, style: const TextStyle(color: RoyalColors.success, height: 1.35)),
                 const SizedBox(height: 14),
               ],
-              RoyalButton(label: 'I have activated it – Log in', icon: Icons.login_rounded, onPressed: _toLogin),
+              RoyalButton(label: 'I have activated it – Log in', icon: RI.login, onPressed: _toLogin),
               const SizedBox(height: 12),
               RoyalButton(
                 secondary: true,
                 label: _wait > 0 ? 'Send again in $_wait s' : 'Send the link again',
-                icon: Icons.forward_to_inbox_rounded,
+                icon: RI.forwardToInbox,
                 loading: _busy,
                 onPressed: _wait > 0 ? null : _resend,
               ),

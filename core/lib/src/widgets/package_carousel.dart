@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Packages as 3D cards that turn as you swipe. The centred card is selected.
 class PackageCarousel extends StatefulWidget {
@@ -162,8 +163,8 @@ class _PackageCard extends StatelessWidget {
                     child: Text('Mbps', style: TextStyle(color: RoyalColors.ink, fontWeight: FontWeight.w700)),
                   ),
                   const Spacer(),
-                  Icon(
-                    selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  RIcon(
+                    selected ? RI.checkCircle : RI.radioButtonUnchecked,
                     color: selected ? RoyalColors.gold : RoyalColors.muted,
                   ),
                 ],
@@ -177,7 +178,7 @@ class _PackageCard extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 3),
                   child: Row(
                     children: [
-                      const Icon(Icons.bolt_rounded, size: 14, color: RoyalColors.gold),
+                      const RIcon(RI.bolt, size: 14, color: RoyalColors.gold),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(f,

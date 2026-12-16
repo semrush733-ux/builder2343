@@ -9,6 +9,7 @@ import '../theme.dart';
 import 'add_customer_screen.dart';
 import 'admin_home.dart';
 import 'connection_screen.dart';
+import '../app/ricons.dart';
 
 /// All connections with search, status filter and paging.
 class ConnectionsTab extends StatefulWidget {
@@ -89,7 +90,7 @@ class ConnectionsTabState extends State<ConnectionsTab> {
           backgroundColor: RoyalColors.gold,
           foregroundColor: RoyalColors.navy,
           onPressed: () => openAddCustomer(context, widget.home),
-          icon: const Icon(Icons.person_add_rounded),
+          icon: const RIcon(RI.personAdd),
           label: const Text('Add customer', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ),
@@ -106,7 +107,7 @@ class ConnectionsTabState extends State<ConnectionsTab> {
                 _debounce = Timer(const Duration(milliseconds: 450), reload);
               },
               onSubmitted: (_) => reload(),
-              decoration: royalInputDecoration('Search name, mobile, area, ID', Icons.search_rounded),
+              decoration: royalInputDecoration('Search name, mobile, area, ID', RI.search),
             ),
           ),
           FilterChips(
@@ -132,7 +133,7 @@ class ConnectionsTabState extends State<ConnectionsTab> {
                     onRefresh: reload,
                     child: PageList(
                       children: [
-                        if (!_busy && _rows.isEmpty) const EmptyState(icon: Icons.router_rounded, text: 'No connections found.'),
+                        if (!_busy && _rows.isEmpty) const EmptyState(icon: RI.router, text: 'No connections found.'),
                         for (final c in _rows) ConnectionTile(c: c, onTap: () => openConnection(context, widget.home, c.n('id'))),
                         if (_page < _pages)
                           TextButton(
@@ -164,7 +165,7 @@ class ConnectionTile extends StatelessWidget {
     ];
     final balance = c.amount('balance');
     return RoyalTile(
-      leading: IconDisc(Icons.person_rounded, color: StatusPill.colorOf(c.s('status'))),
+      leading: IconDisc(RI.person, color: StatusPill.colorOf(c.s('status'))),
       title: c.s('name'),
       subtitle: [
         parts.join(' · '),

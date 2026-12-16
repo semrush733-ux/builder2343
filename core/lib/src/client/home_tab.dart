@@ -10,6 +10,7 @@ import '../widgets/royal_button.dart';
 import 'bills_tab.dart';
 import 'client_home.dart';
 import 'request_screen.dart';
+import '../app/ricons.dart';
 
 /// Customer home: connection, billing cycle, amount due, updates, recent bills.
 class HomeTab extends StatelessWidget {
@@ -64,13 +65,13 @@ class HomeTab extends StatelessWidget {
         if (me.list('updates').isNotEmpty)
           Section(
             title: 'Updates from Royal Net',
-            icon: Icons.campaign_rounded,
+            icon: RI.campaign,
             child: Column(children: [for (final u in me.list('updates').take(5)) _UpdateRow(u)]),
           ),
         if (me.list('recent').isNotEmpty)
           Section(
             title: 'Recent bills',
-            icon: Icons.receipt_long_rounded,
+            icon: RI.receiptLong,
             trailing: TextButton(
               onPressed: () => home.goTo(2),
               child: const Text('See all', style: TextStyle(color: RoyalColors.goldLight)),
@@ -120,7 +121,7 @@ class ConnectionCard extends StatelessWidget {
           Positioned(
             right: -10,
             bottom: -16,
-            child: Icon(Icons.wifi_rounded, size: 130, color: Colors.white.withValues(alpha: 0.07)),
+            child: RIcon(RI.wifi, size: 130, color: Colors.white.withValues(alpha: 0.07)),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -220,6 +221,12 @@ class _DueCard extends StatelessWidget {
         title = 'Payment in review';
         text = 'We received your payment details and are checking them.';
         break;
+      case 'credit':
+        title = 'Bill on credit';
+        text = oldest == null || oldest.o('credit_until') == null
+            ? 'Your internet keeps working. Please pay soon.'
+            : 'Please pay by ${oldest.date('credit_until')}. Your internet keeps working till then.';
+        break;
       default:
         title = 'All paid';
         text = 'You have no unpaid bills. Thank you!';
@@ -228,7 +235,7 @@ class _DueCard extends StatelessWidget {
       child: Row(
         children: [
           IconDisc(
-            state == 'clear' ? Icons.verified_rounded : (state == 'review' ? Icons.hourglass_top_rounded : Icons.payments_rounded),
+            state == 'clear' ? RI.verified : (state == 'review' ? RI.hourglassTop : (state == 'credit' ? RI.handshake : RI.payments)),
             color: StatusPill.colorOf(state),
             size: 48,
           ),
@@ -245,12 +252,12 @@ class _DueCard extends StatelessWidget {
               ],
             ),
           ),
-          if ((state == 'due' || state == 'overdue') && oldest != null)
+          if ((state == 'due' || state == 'overdue' || state == 'credit') && oldest != null)
             SizedBox(
               width: 112,
               child: RoyalButton(
                 label: 'Pay',
-                icon: Icons.arrow_forward_rounded,
+                icon: RI.arrowForward,
                 onPressed: () => openInvoice(context, session, oldest.n('id'), home.refreshAll),
               ),
             ),
@@ -271,7 +278,7 @@ class _CycleCard extends StatelessWidget {
     final pct = (c.n('percent') / 100).clamp(0.0, 1.0).toDouble();
     return Section(
       title: 'Billing cycle',
-      icon: Icons.donut_large_rounded,
+      icon: RI.donutLarge,
       child: Row(
         children: [
           SizedBox(
@@ -358,11 +365,11 @@ class _LoginCardState extends State<_LoginCard> {
     final l = widget.login;
     return Section(
       title: 'Router login details',
-      icon: Icons.router_rounded,
+      icon: RI.router,
       trailing: IconButton(
         tooltip: _show ? 'Hide password' : 'Show password',
         onPressed: () => setState(() => _show = !_show),
-        icon: Icon(_show ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: RoyalColors.muted),
+        icon: RIcon(_show ? RI.visibilityOff : RI.visibility, color: RoyalColors.muted),
       ),
       child: Column(
         children: [
@@ -384,17 +391,17 @@ class _PendingCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const steps = [
-      ('Request received', 'We have your request.', Icons.check_rounded),
-      ('Confirmation call', 'Our team will call you to confirm the details.', Icons.call_rounded),
-      ('Installation', 'A technician sets up your connection.', Icons.build_rounded),
-      ('Connection active', 'Your billing cycle starts.', Icons.wifi_rounded),
+      ('Request received', 'We have your request.', RI.check),
+      ('Confirmation call', 'Our team will call you to confirm the details.', RI.call),
+      ('Installation', 'A technician sets up your connection.', RI.build),
+      ('Connection active', 'Your billing cycle starts.', RI.wifi),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Section(
           title: 'Connection request',
-          icon: Icons.timeline_rounded,
+          icon: RI.timeline,
           trailing: StatusPill('pending', conn.s('status_label')),
           child: Column(
             children: [
@@ -413,7 +420,7 @@ class _PendingCard extends StatelessWidget {
                             color: i == 0 ? null : Colors.white.withValues(alpha: 0.08),
                             border: Border.all(color: i == 1 ? RoyalColors.gold : Colors.white24),
                           ),
-                          child: Icon(steps[i].$3, size: 18, color: i == 0 ? RoyalColors.navy : RoyalColors.ink),
+                          child: RIcon(steps[i].$3, size: 18, color: i == 0 ? RoyalColors.navy : RoyalColors.ink),
                         ),
                         if (i < steps.length - 1) Container(width: 2, height: 26, color: Colors.white24),
                       ],
@@ -438,7 +445,7 @@ class _PendingCard extends StatelessWidget {
         ),
         Section(
           title: 'Your request',
-          icon: Icons.assignment_rounded,
+          icon: RI.assignment,
           child: Column(
             children: [
               InfoRow('Package', '${conn.n('speed')} Mbps · ${conn.money('price')}/month', strong: true),
@@ -468,7 +475,7 @@ class _NoConnection extends StatelessWidget {
       title: status == 'rejected'
           ? 'Your request was not accepted'
           : (status == 'cancelled' ? 'Your connection was cancelled' : 'Get connected'),
-      icon: status.isEmpty ? Icons.wifi_rounded : Icons.info_rounded,
+      icon: status.isEmpty ? RI.wifi : RI.info,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -482,7 +489,7 @@ class _NoConnection extends StatelessWidget {
           const SizedBox(height: 16),
           RoyalButton(
             label: 'Choose a package',
-            icon: Icons.speed_rounded,
+            icon: RI.speed,
             onPressed: () async {
               final sent = await Navigator.of(context).push<bool>(
                 MaterialPageRoute(builder: (_) => RequestScreen(session: session, me: me)),
@@ -512,7 +519,7 @@ class _QuickRow extends StatelessWidget {
         children: [
           Expanded(
             child: QuickAction(
-              icon: Icons.network_check_rounded,
+              icon: RI.networkCheck,
               label: 'Speed test',
               onTap: () => openLink(context, me.s('speedtest_url'), inApp: true),
             ),
@@ -521,7 +528,7 @@ class _QuickRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: QuickAction(
-                icon: Icons.chat_rounded,
+                icon: RI.chat,
                 label: 'WhatsApp us',
                 color: const Color(0xFF25D366),
                 onTap: () => openLink(context, wa),
@@ -532,7 +539,7 @@ class _QuickRow extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: QuickAction(
-                icon: Icons.call_rounded,
+                icon: RI.call,
                 label: 'Call us',
                 color: RoyalColors.blue,
                 onTap: () => openLink(context, 'tel:$phone'),
@@ -552,26 +559,26 @@ class _UpdateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData icon;
+    String icon;
     switch (u.s('type')) {
       case 'no_answer':
-        icon = Icons.phone_missed_rounded;
+        icon = RI.phoneMissed;
         break;
       case 'activated':
-        icon = Icons.check_circle_rounded;
+        icon = RI.checkCircle;
         break;
       case 'suspended':
-        icon = Icons.pause_circle_rounded;
+        icon = RI.pauseCircle;
         break;
       case 'resumed':
-        icon = Icons.play_circle_rounded;
+        icon = RI.playCircle;
         break;
       case 'rejected':
       case 'cancelled':
-        icon = Icons.cancel_rounded;
+        icon = RI.cancel;
         break;
       default:
-        icon = Icons.campaign_rounded;
+        icon = RI.campaign;
     }
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),

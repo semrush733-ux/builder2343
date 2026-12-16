@@ -6,6 +6,7 @@ import '../app/ui.dart';
 import '../theme.dart';
 import 'client_home.dart';
 import 'invoice_screen.dart';
+import '../app/ricons.dart';
 
 /// Customer bills with a filter.
 class BillsTab extends StatefulWidget {
@@ -49,12 +50,12 @@ class BillsTabState extends State<BillsTab> {
                   TileGrid(
                     ratio: 1.6,
                     children: [
-                      StatTile(label: 'Amount due', value: d.money('due'), icon: Icons.payments_rounded, color: RoyalColors.gold),
-                      StatTile(label: 'Total paid', value: d.money('paid'), icon: Icons.verified_rounded, color: RoyalColors.success),
+                      StatTile(label: 'Amount due', value: d.money('due'), icon: RI.payments, color: RoyalColors.gold),
+                      StatTile(label: 'Total paid', value: d.money('paid'), icon: RI.verified, color: RoyalColors.success),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  if (rows.isEmpty) const EmptyState(icon: Icons.receipt_long_rounded, text: 'No bills here yet.'),
+                  if (rows.isEmpty) const EmptyState(icon: RI.receiptLong, text: 'No bills here yet.'),
                   for (final inv in rows)
                     InvoiceTile(
                       invoice: inv,
@@ -88,7 +89,7 @@ class InvoiceTile extends StatelessWidget {
       'Due ${invoice.date('due_date')}',
     ].join('\n');
     return RoyalTile(
-      leading: IconDisc(Icons.receipt_rounded, color: StatusPill.colorOf(invoice.s('state'))),
+      leading: IconDisc(RI.receipt, color: StatusPill.colorOf(invoice.s('state'))),
       title: '${invoice.s('number')}  ·  ${invoice.money('amount')}',
       subtitle: sub,
       trailing: StatusPill(invoice.s('state'), invoice.s('state_label')),

@@ -15,7 +15,16 @@ class RoyalColors {
   static const ink = Color(0xFFE8ECFF);
   static const muted = Color(0xFF9AA6D6);
   static const danger = Color(0xFFFF7A7A);
-  static const success = Color(0xFF4ADE80);
+  static const success = Color(0xFF22C55E);
+
+  // Icon tile colours.
+  static const violet = Color(0xFF8B5CF6);
+  static const orange = Color(0xFFF97316);
+  static const pink = Color(0xFFEC4899);
+  static const teal = Color(0xFF14B8A6);
+  static const sky = Color(0xFF0EA5E9);
+  static const slate = Color(0xFF64748B);
+  static const whatsapp = Color(0xFF25D366);
 
   static const goldGradient = LinearGradient(
     begin: Alignment.topLeft,

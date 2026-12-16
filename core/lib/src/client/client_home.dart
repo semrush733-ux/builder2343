@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../app/json.dart';
+import '../app/notifier.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../screens/login_screen.dart';
 import 'bills_tab.dart';
 import 'home_tab.dart';
+import 'notices_screen.dart';
 import 'package_tab.dart';
 import 'profile_tab.dart';
+import '../app/ricons.dart';
 
 /// Customer app after login: Home, Package, Bills, Profile.
 class ClientHome extends StatefulWidget {
@@ -19,12 +22,13 @@ class ClientHome extends StatefulWidget {
   State<ClientHome> createState() => ClientHomeState();
 }
 
-class ClientHomeState extends State<ClientHome> {
+class ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
   int _tab = 0;
   final _homeKey = GlobalKey<LoaderState>();
   final _packageKey = GlobalKey<LoaderState>();
   final _billsKey = GlobalKey<BillsTabState>();
   bool _leaving = false;
+  int _unread = 0;
 
   RoyalAppSession get s => widget.session;
 
@@ -32,6 +36,41 @@ class ClientHomeState extends State<ClientHome> {
   void initState() {
     super.initState();
     s.onExpired = () => _toLogin('Please log in again.');
+    WidgetsBinding.instance.addObserver(this);
+    RoyalNotifier.start(s.config).then((_) => _checkNotices());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkNotices();
+      refreshAll();
+    }
+  }
+
+  Future<void> _checkNotices() async {
+    try {
+      final n = await RoyalNotifier.check(s.config);
+      if (mounted) setState(() => _unread = n);
+    } catch (_) {}
+  }
+
+  void _openNotices() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => NoticesScreen(
+        session: s,
+        onChanged: () {
+          if (mounted) setState(() => _unread = 0);
+          refreshAll();
+        },
+      ),
+    ));
   }
 
   void _toLogin(String notice) {
@@ -46,6 +85,7 @@ class ClientHomeState extends State<ClientHome> {
   Future<void> logout() async {
     final yes = await confirmAsk(context, title: 'Log out?', message: 'You will need your password to log in again.', yes: 'Log out');
     if (!yes) return;
+    await RoyalNotifier.stop();
     await s.logout();
     _toLogin('You have logged out.');
   }
@@ -65,21 +105,24 @@ class ClientHomeState extends State<ClientHome> {
     return RoyalPage(
       title: titles[_tab],
       actions: [
-        if (_tab == 0)
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: () => _homeKey.currentState?.reload(),
-            icon: const Icon(Icons.refresh_rounded),
+        IconButton(
+          tooltip: 'Notifications',
+          onPressed: _openNotices,
+          icon: Badge(
+            isLabelVisible: _unread > 0,
+            label: Text('$_unread'),
+            child: const RIcon(RI.bell),
           ),
+        ),
       ],
       bottom: RoyalNavBar(
         index: _tab,
         onTap: goTo,
         items: const [
-          (Icons.home_rounded, 'Home', 0),
-          (Icons.speed_rounded, 'Package', 0),
-          (Icons.receipt_long_rounded, 'Bills', 0),
-          (Icons.person_rounded, 'Profile', 0),
+          (RI.home, 'Home', 0),
+          (RI.speed, 'Package', 0),
+          (RI.receiptLong, 'Bills', 0),
+          (RI.person, 'Profile', 0),
         ],
       ),
       body: IndexedStack(

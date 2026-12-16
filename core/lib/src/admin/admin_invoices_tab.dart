@@ -9,6 +9,7 @@ import '../client/bills_tab.dart';
 import '../theme.dart';
 import 'admin_home.dart';
 import 'admin_invoice_screen.dart';
+import '../app/ricons.dart';
 
 /// All bills with totals, search and filter.
 class AdminInvoicesTab extends StatefulWidget {
@@ -89,7 +90,7 @@ class AdminInvoicesTabState extends State<AdminInvoicesTab> {
               _debounce = Timer(const Duration(milliseconds: 450), reload);
             },
             onSubmitted: (_) => reload(),
-            decoration: royalInputDecoration('Search bill number, name, mobile', Icons.search_rounded),
+            decoration: royalInputDecoration('Search bill number, name, mobile', RI.search),
           ),
         ),
         FilterChips(
@@ -114,19 +115,19 @@ class AdminInvoicesTabState extends State<AdminInvoicesTab> {
                         TileGrid(
                           ratio: 1.55,
                           children: [
-                            StatTile(label: 'Unpaid', value: unpaid.money('total'), sub: '${unpaid.n('count')} bills', icon: Icons.pending_actions_rounded),
+                            StatTile(label: 'Unpaid', value: unpaid.money('total'), sub: '${unpaid.n('count')} bills', icon: RI.pendingActions),
                             StatTile(
                               label: 'Overdue',
                               value: overdue.money('total'),
                               sub: '${overdue.n('count')} bills',
-                              icon: Icons.warning_rounded,
+                              icon: RI.warning,
                               color: RoyalColors.danger,
                             ),
                           ],
                         ),
                         const SizedBox(height: 14),
                       ],
-                      if (!_busy && _rows.isEmpty) const EmptyState(icon: Icons.receipt_long_rounded, text: 'No bills found.'),
+                      if (!_busy && _rows.isEmpty) const EmptyState(icon: RI.receiptLong, text: 'No bills found.'),
                       for (final inv in _rows)
                         InvoiceTile(
                           invoice: inv,

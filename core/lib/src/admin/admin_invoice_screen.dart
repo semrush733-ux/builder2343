@@ -8,6 +8,7 @@ import '../widgets/royal_button.dart';
 import 'admin_home.dart';
 import 'connection_screen.dart';
 import 'payments_tab.dart';
+import '../app/ricons.dart';
 
 /// One bill for staff: mark paid, mark unpaid, cancel.
 class AdminInvoiceScreen extends StatefulWidget {
@@ -38,11 +39,29 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
       title: 'Record payment',
       builder: (ctx) => ActionForm(
         fields: [
-          FieldSpec('received', 'Received in', kind: FieldKind.picker, icon: Icons.account_balance_wallet_rounded, options: received, initial: 'cash'),
-          const FieldSpec('ref', 'Reference (optional)', icon: Icons.tag_rounded),
+          FieldSpec('received', 'Received in', kind: FieldKind.picker, icon: RI.accountBalanceWallet, options: received, initial: 'cash'),
+          const FieldSpec('ref', 'Reference (optional)', icon: RI.tag),
         ],
         submitLabel: 'Mark paid',
         onSubmit: (v) => widget.home.s.post('admin/invoices/${widget.id}/action', {'action': 'mark_paid', ...v}),
+      ),
+    );
+    if (r != null) _done();
+  }
+
+  Future<void> _credit(String due) async {
+    final r = await showFormSheet<Json>(
+      context,
+      title: 'Give credit',
+      builder: (ctx) => ActionForm(
+        intro: 'The connection stays on and is not suspended for this bill until the date you choose. The customer is told.',
+        fields: [
+          FieldSpec('until', 'Credit till', kind: FieldKind.date, initial: ymd(DateTime.now().add(const Duration(days: 7)))),
+          const FieldSpec('note', 'Note for the customer (optional)', kind: FieldKind.multiline, icon: RI.message),
+        ],
+        submitLabel: 'Give credit',
+        submitIcon: RI.handshake,
+        onSubmit: (v) => widget.home.s.post('admin/invoices/${widget.id}/action', {'action': 'credit', ...v}),
       ),
     );
     if (r != null) _done();
@@ -93,13 +112,14 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                       const SizedBox(height: 8),
                       InfoRow('Issued', inv.date('issue_date')),
                       InfoRow('Due', inv.date('due_date'), strong: true),
+                      if (inv.o('credit_until') != null) InfoRow('On credit till', inv.date('credit_until'), strong: true),
                       if (period != null) InfoRow('Period', '${period.date('start')} – ${period.date('end')}'),
                     ],
                   ),
                 ),
                 Section(
                   title: 'Details',
-                  icon: Icons.list_alt_rounded,
+                  icon: RI.listAlt,
                   child: Column(
                     children: [
                       for (final it in inv.list('items')) InfoRow(it.s('label'), it.money('amount')),
@@ -111,7 +131,7 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                 if (paid != null)
                   Section(
                     title: 'Paid',
-                    icon: Icons.verified_rounded,
+                    icon: RI.verified,
                     child: Column(
                       children: [
                         InfoRow('Paid on', paid.s('at')),
@@ -122,12 +142,22 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                   ),
                 if (payment != null) PaymentCard(session: widget.home.s, p: payment, onChanged: _done),
                 if (status == 'unpaid') ...[
-                  RoyalButton(label: 'Mark paid', icon: Icons.check_circle_rounded, onPressed: _markPaid),
+                  RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: _markPaid),
+                  const SizedBox(height: 10),
+                  if (inv.o('credit_until') == null)
+                    RoyalButton(secondary: true, label: 'Give credit', icon: RI.handshake, onPressed: () => _credit(inv.dateValue('due_date')))
+                  else
+                    RoyalButton(
+                      secondary: true,
+                      label: 'End credit',
+                      icon: RI.close,
+                      onPressed: () => _simple('end_credit', 'End the credit?', 'The usual due date applies again.'),
+                    ),
                   const SizedBox(height: 10),
                   RoyalButton(
                     secondary: true,
                     label: 'Cancel bill',
-                    icon: Icons.block_rounded,
+                    icon: RI.block,
                     onPressed: () => _simple('cancel', 'Cancel this bill?', 'The bill will no longer be due.', danger: true),
                   ),
                 ],
@@ -135,7 +165,7 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                   RoyalButton(
                     secondary: true,
                     label: 'Mark unpaid',
-                    icon: Icons.undo_rounded,
+                    icon: RI.undo,
                     onPressed: () => _simple('mark_unpaid', 'Mark as unpaid?', 'Use this if the payment was recorded by mistake.'),
                   ),
                 const SizedBox(height: 10),

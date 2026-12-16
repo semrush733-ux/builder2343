@@ -61,6 +61,10 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: Show who signed the APK
+        run: |
+          SIGNER=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner
+          $SIGNER verify --print-certs ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk | head -3
       - name: Name the APK
         run: |
           mkdir -p out

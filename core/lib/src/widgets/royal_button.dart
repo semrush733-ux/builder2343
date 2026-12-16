@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Gold 3D button: it sits on a darker base and presses down into it.
 class RoyalButton extends StatefulWidget {
@@ -16,7 +17,7 @@ class RoyalButton extends StatefulWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
+  final String? icon;
   final bool loading;
 
   /// Navy glass button instead of gold.
@@ -114,7 +115,7 @@ class _RoyalButtonState extends State<RoyalButton> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (widget.icon != null) ...[
-                                  Icon(widget.icon, color: fg, size: 22),
+                                  RIcon(widget.icon, color: fg, size: 22),
                                   const SizedBox(width: 10),
                                 ],
                                 Text(

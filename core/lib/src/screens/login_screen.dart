@@ -14,6 +14,7 @@ import 'auth_layout.dart';
 import '../app/home_router.dart';
 import 'signup_screen.dart';
 import 'verify_screen.dart';
+import '../app/ricons.dart';
 
 /// Royal login for customers (mobile number or email) and admins (username or email).
 class LoginScreen extends StatefulWidget {
@@ -113,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: _login,
                   label: _admin ? 'Username or email' : 'Mobile number or email',
                   hint: _admin ? null : '0300-1234567',
-                  icon: _admin ? Icons.admin_panel_settings_rounded : Icons.phone_iphone_rounded,
+                  icon: _admin ? RI.adminPanelSettings : RI.phoneIphone,
                   keyboardType: _admin ? TextInputType.emailAddress : TextInputType.text,
                   autofillHints: const [AutofillHints.username],
                   error: _loginError,
@@ -122,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 RoyalField(
                   controller: _password,
                   label: 'Password',
-                  icon: Icons.lock_rounded,
+                  icon: RI.lock,
                   password: true,
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.password],
@@ -137,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                RoyalButton(label: 'Log in', icon: Icons.login_rounded, loading: _busy, onPressed: _submit),
+                RoyalButton(label: 'Log in', icon: RI.login, loading: _busy, onPressed: _submit),
               ],
             ),
           ),

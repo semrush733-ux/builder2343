@@ -7,6 +7,7 @@ import '../widgets/royal_button.dart';
 import '../widgets/royal_field.dart';
 import 'json.dart';
 import 'ui.dart';
+import 'ricons.dart';
 
 enum FieldKind { text, multiline, number, date, toggle, picker, password, phone, email }
 
@@ -16,7 +17,7 @@ class FieldSpec {
     this.key,
     this.label, {
     this.kind = FieldKind.text,
-    this.icon = Icons.edit_rounded,
+    this.icon = RI.edit,
     this.initial = '',
     this.options = const [],
     this.help,
@@ -26,7 +27,7 @@ class FieldSpec {
   final String key;
   final String label;
   final FieldKind kind;
-  final IconData icon;
+  final String icon;
 
   /// Starting value ('1' / '' for toggles).
   final String initial;
@@ -47,7 +48,7 @@ class ActionForm extends StatefulWidget {
     required this.fields,
     required this.submitLabel,
     required this.onSubmit,
-    this.submitIcon = Icons.check_rounded,
+    this.submitIcon = RI.check,
     this.intro,
     this.popOnDone = true,
     this.onDone,
@@ -55,7 +56,7 @@ class ActionForm extends StatefulWidget {
 
   final List<FieldSpec> fields;
   final String submitLabel;
-  final IconData submitIcon;
+  final String submitIcon;
   final String? intro;
   final Future<Json> Function(Map<String, dynamic> values) onSubmit;
   final bool popOnDone;

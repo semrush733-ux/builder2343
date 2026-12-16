@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'add_customer_screen.dart';
 import 'admin_home.dart';
 import 'connection_screen.dart';
+import '../app/ricons.dart';
 
 /// Money this month, what needs attention, and the last six months.
 class DashboardTab extends StatelessWidget {
@@ -36,34 +37,34 @@ class DashboardTab extends StatelessWidget {
             const SizedBox(height: 16),
             TileGrid(
               children: [
-                StatTile(label: 'Collected this month', value: st.money('collected_month'), icon: Icons.savings_rounded, color: RoyalColors.success),
-                StatTile(label: 'Billed this month', value: st.money('billed_month'), icon: Icons.receipt_long_rounded, color: RoyalColors.blue),
+                StatTile(label: 'Collected this month', value: st.money('collected_month'), icon: RI.savings, color: RoyalColors.success),
+                StatTile(label: 'Billed this month', value: st.money('billed_month'), icon: RI.receiptLong, color: RoyalColors.blue),
                 StatTile(
                   label: 'Unpaid bills',
                   value: unpaid.money('total'),
                   sub: '${unpaid.n('count')} bills',
-                  icon: Icons.pending_actions_rounded,
+                  icon: RI.pendingActions,
                   onTap: () => home.goTo(3),
                 ),
                 StatTile(
                   label: 'Overdue',
                   value: overdue.money('total'),
                   sub: '${overdue.n('count')} bills',
-                  icon: Icons.warning_rounded,
+                  icon: RI.warning,
                   color: RoyalColors.danger,
                   onTap: () => home.goTo(3),
                 ),
                 StatTile(
                   label: 'Payments to check',
                   value: '${st.n('payments_to_check')}',
-                  icon: Icons.fact_check_rounded,
+                  icon: RI.factCheck,
                   color: const Color(0xFFA78BFA),
                   onTap: () => home.goTo(2),
                 ),
                 StatTile(
                   label: 'New requests',
                   value: '${counts.n('pending')}',
-                  icon: Icons.person_add_alt_1_rounded,
+                  icon: RI.personAddAlt1,
                   color: RoyalColors.gold,
                   onTap: () => home.showConnections('pending'),
                 ),
@@ -72,7 +73,7 @@ class DashboardTab extends StatelessWidget {
             const SizedBox(height: 16),
             Section(
               title: 'Connections',
-              icon: Icons.router_rounded,
+              icon: RI.router,
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -101,18 +102,18 @@ class DashboardTab extends StatelessWidget {
             ),
             Section(
               title: 'Last 6 months',
-              icon: Icons.bar_chart_rounded,
+              icon: RI.barChart,
               child: TrendChart(points: d.list('trend')),
             ),
             if (d.list('pending').isNotEmpty)
               Section(
                 title: 'New connection requests',
-                icon: Icons.person_add_alt_1_rounded,
+                icon: RI.personAddAlt1,
                 child: Column(
                   children: [
                     for (final c in d.list('pending'))
                       RoyalTile(
-                        leading: const IconDisc(Icons.person_rounded),
+                        leading: const IconDisc(RI.person),
                         title: c.s('name'),
                         subtitle: '${c.s('phone')} · ${c.n('speed')} Mbps · ${c.s('area')}',
                         onTap: () => openConnection(context, home, c.n('id')),
@@ -123,12 +124,12 @@ class DashboardTab extends StatelessWidget {
             if (d.list('expiring').isNotEmpty)
               Section(
                 title: 'Bills due in 3 days',
-                icon: Icons.alarm_rounded,
+                icon: RI.alarm,
                 child: Column(
                   children: [
                     for (final e in d.list('expiring'))
                       RoyalTile(
-                        leading: const IconDisc(Icons.alarm_rounded, color: Color(0xFFFB923C)),
+                        leading: const IconDisc(RI.alarm, color: Color(0xFFFB923C)),
                         title: '${e.s('name')} · ${e.money('amount')}',
                         subtitle: '${e.s('phone')} · due ${e.date('due_date')}',
                         onTap: () => openConnection(context, home, e.n('subscription_id')),
@@ -140,7 +141,7 @@ class DashboardTab extends StatelessWidget {
               children: [
                 Expanded(
                   child: QuickAction(
-                    icon: Icons.person_add_rounded,
+                    icon: RI.personAdd,
                     label: 'Add customer',
                     onTap: () => openAddCustomer(context, home),
                   ),
@@ -148,7 +149,7 @@ class DashboardTab extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: QuickAction(
-                    icon: Icons.auto_awesome_rounded,
+                    icon: RI.autoAwesome,
                     label: 'Make due bills now',
                     onTap: () async {
                       final r = await runAction(context, () => s.post('admin/generate-bills'));

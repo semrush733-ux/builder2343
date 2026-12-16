@@ -31,6 +31,7 @@ Future<void> main(List<String> args) async {
 
   _patchAndroid(dir, label);
   _patchSigning(dir);
+  _patchDesugaring(dir);
   _patchIos(dir, label);
 
   await _run('flutter', ['pub', 'get'], dir);
@@ -42,6 +43,9 @@ Future<void> main(List<String> args) async {
 void _patchAndroid(Directory dir, String label) {
   final f = File('${dir.path}/android/app/src/main/AndroidManifest.xml');
   var s = f.readAsStringSync();
+  if (!s.contains('android.permission.POST_NOTIFICATIONS')) {
+    s = s.replaceFirst('<application', '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application');
+  }
   if (!s.contains('android.permission.INTERNET')) {
     s = s.replaceFirst('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application');
   }
@@ -85,6 +89,18 @@ void _patchSigning(Directory dir) {
   );
   f.writeAsStringSync(s);
   stdout.writeln('Android: release signing ready (used when key.properties exists).');
+}
+
+/// flutter_local_notifications needs Java 8+ library desugaring.
+void _patchDesugaring(Directory dir) {
+  final f = File('${dir.path}/android/app/build.gradle.kts');
+  if (!f.existsSync()) return;
+  var s = f.readAsStringSync();
+  if (s.contains('isCoreLibraryDesugaringEnabled')) return;
+  s = s.replaceFirst('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true');
+  s = '$s\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n';
+  f.writeAsStringSync(s);
+  stdout.writeln('Android: library desugaring on (for notifications).');
 }
 
 void _patchIos(Directory dir, String label) {

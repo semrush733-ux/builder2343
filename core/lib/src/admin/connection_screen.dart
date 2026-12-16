@@ -9,7 +9,9 @@ import '../theme.dart';
 import '../widgets/royal_button.dart';
 import 'admin_home.dart';
 import 'admin_invoice_screen.dart';
+import 'notify_screen.dart';
 import 'payments_tab.dart';
+import '../app/ricons.dart';
 
 /// Open one connection; refreshes the lists when something changed.
 Future<void> openConnection(BuildContext context, AdminHomeState home, int id) async {
@@ -151,12 +153,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               Row(
                 children: [
                   if (u.s('call').isNotEmpty)
-                    Expanded(child: QuickAction(icon: Icons.call_rounded, label: 'Call', color: RoyalColors.blue, onTap: () => openLink(context, u.s('call')))),
+                    Expanded(child: QuickAction(icon: RI.call, label: 'Call', color: RoyalColors.blue, onTap: () => openLink(context, u.s('call')))),
                   if (u.s('whatsapp').isNotEmpty) ...[
                     const SizedBox(width: 10),
                     Expanded(
                       child: QuickAction(
-                        icon: Icons.chat_rounded,
+                        icon: RI.chat,
                         label: 'WhatsApp',
                         color: const Color(0xFF25D366),
                         onTap: () => openLink(context, u.s('whatsapp')),
@@ -171,7 +173,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         if (u.b('needs_activation') || (!u.b('email_verified') && u.s('email').isNotEmpty))
           Section(
             title: u.b('needs_activation') ? 'Account not activated' : 'Email not confirmed',
-            icon: Icons.mark_email_unread_rounded,
+            icon: RI.markEmailUnread,
             child: Row(
               children: [
                 Expanded(
@@ -187,7 +189,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         if (requested != null)
           Section(
             title: 'Package change requested',
-            icon: Icons.swap_vert_rounded,
+            icon: RI.swapVert,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -213,86 +215,102 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         // Actions.
         Section(
           title: 'Actions',
-          icon: Icons.bolt_rounded,
+          icon: RI.bolt,
           child: Wrap(
             spacing: 10,
             runSpacing: 10,
             children: [
               if (status == 'pending') ...[
-                _act(Icons.check_circle_rounded, 'Activate', RoyalColors.success, () => _form(
+                _act(RI.checkCircle, 'Activate', RoyalColors.success, () => _form(
                       'Activate connection',
                       'activate',
                       [
                         FieldSpec('date', 'Installation date', kind: FieldKind.date, initial: today),
-                        FieldSpec('connection_id', 'Connection ID', icon: Icons.tag_rounded, initial: c.o('login')?.s('connection_id') ?? ''),
-                        FieldSpec('login_user', 'PPPoE username', icon: Icons.person_rounded, initial: c.o('login')?.s('username') ?? ''),
-                        FieldSpec('login_pass', 'PPPoE password', icon: Icons.key_rounded, initial: c.o('login')?.s('password') ?? ''),
+                        FieldSpec('connection_id', 'Connection ID', icon: RI.tag, initial: c.o('login')?.s('connection_id') ?? ''),
+                        FieldSpec('login_user', 'PPPoE username', icon: RI.person, initial: c.o('login')?.s('username') ?? ''),
+                        FieldSpec('login_pass', 'PPPoE password', icon: RI.key, initial: c.o('login')?.s('password') ?? ''),
                         const FieldSpec('bill_now', 'Make the first bill now', kind: FieldKind.toggle, initial: '1', help: 'Off: the first bill is made at the next cycle.'),
-                        const FieldSpec('charge_label', 'One-time charge (optional)', icon: Icons.build_rounded, help: 'Installation charges'),
-                        const FieldSpec('charge_amount', 'Charge amount', kind: FieldKind.number, icon: Icons.payments_rounded),
+                        const FieldSpec('charge_label', 'One-time charge (optional)', icon: RI.build, help: 'Installation charges'),
+                        const FieldSpec('charge_amount', 'Charge amount', kind: FieldKind.number, icon: RI.payments),
                       ],
                       submit: 'Activate',
                     )),
-                _act(Icons.phone_missed_rounded, 'Call not answered', RoyalColors.gold, () => _quick('no_answer', 'Add "call not answered"?', yes: 'Add')),
-                _act(Icons.cancel_rounded, 'Reject', RoyalColors.danger, () => _form('Reject request', 'reject', const [
-                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: Icons.info_rounded),
+                _act(RI.phoneMissed, 'Call not answered', RoyalColors.gold, () => _quick('no_answer', 'Add "call not answered"?', yes: 'Add')),
+                _act(RI.cancel, 'Reject', RoyalColors.danger, () => _form('Reject request', 'reject', const [
+                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info),
                     ], submit: 'Reject')),
               ],
               if (status == 'active' || status == 'suspended')
-                _act(Icons.payments_rounded, 'Record payment', RoyalColors.success, () => _form(
+                _act(RI.payments, 'Record payment', RoyalColors.success, () => _form(
                       'Record payment',
                       'extend',
                       [
-                        FieldSpec('months', 'Months paid', kind: FieldKind.picker, icon: Icons.event_repeat_rounded, options: months, initial: '1'),
-                        FieldSpec('received', 'Received in', kind: FieldKind.picker, icon: Icons.account_balance_wallet_rounded, options: received, initial: 'cash'),
-                        const FieldSpec('ref', 'Reference (optional)', icon: Icons.tag_rounded),
+                        FieldSpec('months', 'Months paid', kind: FieldKind.picker, icon: RI.eventRepeat, options: months, initial: '1'),
+                        FieldSpec('received', 'Received in', kind: FieldKind.picker, icon: RI.accountBalanceWallet, options: received, initial: 'cash'),
+                        const FieldSpec('ref', 'Reference (optional)', icon: RI.tag),
                       ],
                       intro: 'Makes a bill for these months and marks it paid.',
                       submit: 'Record payment',
                     )),
               if (status == 'active') ...[
-                _act(Icons.add_card_rounded, 'Add charge', RoyalColors.gold, () => _form('Add a charge', 'add_charge', const [
-                      FieldSpec('label', 'Description', icon: Icons.description_rounded, help: 'e.g. Router, shifting'),
-                      FieldSpec('amount', 'Amount', kind: FieldKind.number, icon: Icons.payments_rounded),
+                _act(RI.addCard, 'Add charge', RoyalColors.gold, () => _form('Add a charge', 'add_charge', const [
+                      FieldSpec('label', 'Description', icon: RI.description, help: 'e.g. Router, shifting'),
+                      FieldSpec('amount', 'Amount', kind: FieldKind.number, icon: RI.payments),
                       FieldSpec('due_date', 'Due date (optional)', kind: FieldKind.date),
                     ], submit: 'Create bill')),
-                _act(Icons.swap_vert_rounded, 'Change package', RoyalColors.blue, () => _form('Change package', 'change_package', [
-                      FieldSpec('package_id', 'New package', kind: FieldKind.picker, icon: Icons.speed_rounded, options: packages, initial: '${c.n('package_id')}'),
+                _act(RI.swapVert, 'Change package', RoyalColors.blue, () => _form('Change package', 'change_package', [
+                      FieldSpec('package_id', 'New package', kind: FieldKind.picker, icon: RI.speed, options: packages, initial: '${c.n('package_id')}'),
                     ], intro: 'The new price applies from the next invoice.', submit: 'Change')),
-                _act(Icons.pause_circle_rounded, 'Suspend', const Color(0xFFFB923C), () => _form('Suspend connection', 'suspend', const [
-                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: Icons.info_rounded),
+                _act(RI.pauseCircle, 'Suspend', const Color(0xFFFB923C), () => _form('Suspend connection', 'suspend', const [
+                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info),
                     ], submit: 'Suspend')),
               ],
               if (status == 'suspended')
-                _act(Icons.play_circle_rounded, 'Resume', RoyalColors.success, () => _form('Resume connection', 'resume', [
+                _act(RI.playCircle, 'Resume', RoyalColors.success, () => _form('Resume connection', 'resume', [
                       FieldSpec('date', 'New cycle starts on', kind: FieldKind.date, initial: today),
                     ], submit: 'Resume')),
               if (status == 'active' || status == 'suspended')
-                _act(Icons.block_rounded, 'Cancel', RoyalColors.danger, () => _form('Cancel connection', 'cancel', const [
-                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: Icons.info_rounded),
+                _act(RI.block, 'Cancel', RoyalColors.danger, () => _form('Cancel connection', 'cancel', const [
+                      FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info),
                     ], submit: 'Cancel connection')),
-              _act(Icons.campaign_rounded, 'Send update', RoyalColors.gold, () => _form('Send an update', 'add_note', const [
-                    FieldSpec('message', 'Message', kind: FieldKind.multiline, icon: Icons.message_rounded),
+              if (status == 'active' || status == 'suspended')
+                _act(RI.alarm, 'Bill reminder', RoyalColors.pink, () => _form(
+                      'Send bill reminder',
+                      'bill_reminder',
+                      const [FieldSpec('email', 'Also send by email', kind: FieldKind.toggle, initial: '1')],
+                      intro: 'The customer gets a reminder about their bill in the app right now.',
+                      submit: 'Send reminder',
+                    )),
+              _act(RI.bellRing, 'Notify', RoyalColors.orange, () {
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => NotifyScreen(
+                    session: s,
+                    customer: {'id': c.n('id'), 'name': u.s('name'), 'phone': u.s('phone')},
+                  ),
+                ));
+              }),
+              _act(RI.campaign, 'Send update', RoyalColors.gold, () => _form('Send an update', 'add_note', const [
+                    FieldSpec('message', 'Message', kind: FieldKind.multiline, icon: RI.message),
                     FieldSpec('visible', 'Customer can see it', kind: FieldKind.toggle, initial: '1', help: 'Off: a note for staff only.'),
                   ], submit: 'Save')),
-              _act(Icons.edit_rounded, 'Edit details', RoyalColors.blue, () => _form('Edit details', 'update', [
+              _act(RI.edit, 'Edit details', RoyalColors.blue, () => _form('Edit details', 'update', [
                     if (areas.isEmpty)
-                      FieldSpec('area', 'Area', icon: Icons.map_rounded, initial: c.s('area'))
+                      FieldSpec('area', 'Area', icon: RI.map, initial: c.s('area'))
                     else
-                      FieldSpec('area', 'Area', kind: FieldKind.picker, icon: Icons.map_rounded, options: [for (final a in {...areas, if (c.s('area').isNotEmpty) c.s('area')}) (a, a)], initial: c.s('area')),
-                    FieldSpec('address', 'Address', kind: FieldKind.multiline, icon: Icons.location_on_rounded, initial: c.s('address')),
-                    FieldSpec('connection_id', 'Connection ID', icon: Icons.tag_rounded, initial: login?.s('connection_id') ?? ''),
-                    FieldSpec('login_user', 'PPPoE username', icon: Icons.person_rounded, initial: login?.s('username') ?? ''),
-                    FieldSpec('login_pass', 'PPPoE password', icon: Icons.key_rounded, initial: login?.s('password') ?? ''),
-                    FieldSpec('admin_note', 'Staff note', kind: FieldKind.multiline, icon: Icons.sticky_note_2_rounded, initial: c.s('admin_note')),
+                      FieldSpec('area', 'Area', kind: FieldKind.picker, icon: RI.map, options: [for (final a in {...areas, if (c.s('area').isNotEmpty) c.s('area')}) (a, a)], initial: c.s('area')),
+                    FieldSpec('address', 'Address', kind: FieldKind.multiline, icon: RI.locationOn, initial: c.s('address')),
+                    FieldSpec('connection_id', 'Connection ID', icon: RI.tag, initial: login?.s('connection_id') ?? ''),
+                    FieldSpec('login_user', 'PPPoE username', icon: RI.person, initial: login?.s('username') ?? ''),
+                    FieldSpec('login_pass', 'PPPoE password', icon: RI.key, initial: login?.s('password') ?? ''),
+                    FieldSpec('admin_note', 'Staff note', kind: FieldKind.multiline, icon: RI.stickyNote2, initial: c.s('admin_note')),
                   ])),
-              _act(Icons.lock_reset_rounded, 'New password', RoyalColors.muted, () => _quick('reset_password', 'Make a new password?', yes: 'Make password')),
+              _act(RI.lockReset, 'New password', RoyalColors.muted, () => _quick('reset_password', 'Make a new password?', yes: 'Make password')),
             ],
           ),
         ),
         Section(
           title: 'Connection details',
-          icon: Icons.info_rounded,
+          icon: RI.info,
           child: Column(
             children: [
               InfoRow('Area', c.s('area')),
@@ -311,10 +329,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         ),
         Section(
           title: 'Bills',
-          icon: Icons.receipt_long_rounded,
+          icon: RI.receiptLong,
           child: Column(
             children: [
-              if (d.list('invoices').isEmpty) const EmptyState(icon: Icons.receipt_long_rounded, text: 'No bills yet.'),
+              if (d.list('invoices').isEmpty) const EmptyState(icon: RI.receiptLong, text: 'No bills yet.'),
               for (final inv in d.list('invoices'))
                 InvoiceTile(
                   invoice: inv,
@@ -331,7 +349,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         if (d.list('notes').isNotEmpty)
           Section(
             title: 'Updates and notes',
-            icon: Icons.history_rounded,
+            icon: RI.history,
             child: Column(
               children: [
                 for (final n in d.list('notes'))
@@ -340,7 +358,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        IconDisc(n.b('visible') ? Icons.campaign_rounded : Icons.lock_rounded,
+                        IconDisc(n.b('visible') ? RI.campaign : RI.lock,
                             size: 32, color: n.b('visible') ? RoyalColors.gold : RoyalColors.muted),
                         const SizedBox(width: 10),
                         Expanded(
@@ -363,7 +381,7 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     );
   }
 
-  Widget _act(IconData icon, String label, Color color, VoidCallback onTap) {
+  Widget _act(String icon, String label, Color color, VoidCallback onTap) {
     return SizedBox(
       width: 104,
       child: QuickAction(icon: icon, label: label, color: color, onTap: onTap),

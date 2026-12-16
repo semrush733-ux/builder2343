@@ -8,6 +8,7 @@ import 'connections_tab.dart';
 import 'dashboard_tab.dart';
 import 'more_tab.dart';
 import 'payments_tab.dart';
+import '../app/ricons.dart';
 
 /// Admin app after login: Dashboard, Connections, Payments, Bills, More.
 class AdminHome extends StatefulWidget {
@@ -78,17 +79,17 @@ class AdminHomeState extends State<AdminHome> {
     return RoyalPage(
       title: titles[_tab],
       actions: [
-        IconButton(tooltip: 'Refresh', onPressed: refreshAll, icon: const Icon(Icons.refresh_rounded)),
+        IconButton(tooltip: 'Refresh', onPressed: refreshAll, icon: const RIcon(RI.refresh)),
       ],
       bottom: RoyalNavBar(
         index: _tab,
         onTap: goTo,
         items: [
-          (Icons.space_dashboard_rounded, 'Dashboard', 0),
-          (Icons.router_rounded, 'Connections', 0),
-          (Icons.payments_rounded, 'Payments', paymentsToCheck),
-          (Icons.receipt_long_rounded, 'Bills', 0),
-          (Icons.grid_view_rounded, 'More', 0),
+          (RI.spaceDashboard, 'Dashboard', 0),
+          (RI.router, 'Connections', 0),
+          (RI.payments, 'Payments', paymentsToCheck),
+          (RI.receiptLong, 'Bills', 0),
+          (RI.gridView, 'More', 0),
         ],
       ),
       body: IndexedStack(

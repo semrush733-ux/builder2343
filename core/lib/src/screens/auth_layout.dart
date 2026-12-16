@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/royal_background.dart';
+import '../app/ricons.dart';
 
 /// Scrollable page on the royal backdrop, centred and width-limited for tablets.
 class AuthLayout extends StatelessWidget {
@@ -37,7 +38,7 @@ class AuthLayout extends StatelessWidget {
                   child: IconButton(
                     tooltip: 'Back',
                     onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+                    icon: const RIcon(RI.arrowBackIosNew, color: Colors.white),
                   ),
                 ),
             ],
@@ -88,7 +89,7 @@ class FormAlert extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.error_outline_rounded, color: Color(0xFFFF9C9C), size: 20),
+            const RIcon(RI.errorOutline, color: Color(0xFFFF9C9C), size: 20),
             const SizedBox(width: 10),
             Expanded(child: Text(message, style: const TextStyle(color: Color(0xFFFFD2D2), height: 1.35))),
           ],

@@ -5,6 +5,7 @@ import '../app/json.dart';
 import '../app/ui.dart';
 import 'admin_home.dart';
 import 'connection_screen.dart';
+import '../app/ricons.dart';
 
 /// Opens the add-customer form; afterwards shows the login details and the new connection.
 Future<void> openAddCustomer(BuildContext context, AdminHomeState home) async {
@@ -45,16 +46,16 @@ class AddCustomerScreen extends StatelessWidget {
                 child: ActionForm(
                   intro: 'The mobile number is the customer\'s login. Leave the password empty to make one automatically.',
                   fields: [
-                    const FieldSpec('name', 'Full name', icon: Icons.badge_rounded),
-                    const FieldSpec('phone', 'Mobile number', kind: FieldKind.phone, icon: Icons.phone_iphone_rounded, help: '0300-1234567'),
-                    const FieldSpec('email', 'Email (optional)', kind: FieldKind.email, icon: Icons.alternate_email_rounded),
-                    const FieldSpec('password', 'Password (optional)', icon: Icons.lock_rounded),
-                    FieldSpec('package_id', 'Package', kind: FieldKind.picker, icon: Icons.speed_rounded, options: packages),
+                    const FieldSpec('name', 'Full name', icon: RI.badge),
+                    const FieldSpec('phone', 'Mobile number', kind: FieldKind.phone, icon: RI.phoneIphone, help: '0300-1234567'),
+                    const FieldSpec('email', 'Email (optional)', kind: FieldKind.email, icon: RI.alternateEmail),
+                    const FieldSpec('password', 'Password (optional)', icon: RI.lock),
+                    FieldSpec('package_id', 'Package', kind: FieldKind.picker, icon: RI.speed, options: packages),
                     const FieldSpec(
                       'status',
                       'Status',
                       kind: FieldKind.picker,
-                      icon: Icons.toggle_on_rounded,
+                      icon: RI.toggleOn,
                       initial: 'active',
                       options: [('active', 'Already connected (active)'), ('pending', 'New request (pending)')],
                     ),
@@ -63,23 +64,23 @@ class AddCustomerScreen extends StatelessWidget {
                       'billing',
                       'First bill',
                       kind: FieldKind.picker,
-                      icon: Icons.receipt_long_rounded,
+                      icon: RI.receiptLong,
                       initial: 'current',
                       options: [('current', 'For the current cycle'), ('next', 'From the next cycle')],
                       showIf: ('status', 'active'),
                     ),
                     if (areas.isEmpty)
-                      const FieldSpec('area', 'Area', icon: Icons.map_rounded)
+                      const FieldSpec('area', 'Area', icon: RI.map)
                     else
-                      FieldSpec('area', 'Area', kind: FieldKind.picker, icon: Icons.map_rounded, options: [for (final a in areas) (a, a)]),
-                    const FieldSpec('address', 'Address', kind: FieldKind.multiline, icon: Icons.location_on_rounded),
-                    const FieldSpec('connection_id', 'Connection ID (optional)', icon: Icons.tag_rounded),
-                    const FieldSpec('login_user', 'PPPoE username (optional)', icon: Icons.person_rounded),
-                    const FieldSpec('login_pass', 'PPPoE password (optional)', icon: Icons.key_rounded),
+                      FieldSpec('area', 'Area', kind: FieldKind.picker, icon: RI.map, options: [for (final a in areas) (a, a)]),
+                    const FieldSpec('address', 'Address', kind: FieldKind.multiline, icon: RI.locationOn),
+                    const FieldSpec('connection_id', 'Connection ID (optional)', icon: RI.tag),
+                    const FieldSpec('login_user', 'PPPoE username (optional)', icon: RI.person),
+                    const FieldSpec('login_pass', 'PPPoE password (optional)', icon: RI.key),
                     const FieldSpec('send_email', 'Email the login details', kind: FieldKind.toggle, initial: '1'),
                   ],
                   submitLabel: 'Add customer',
-                  submitIcon: Icons.person_add_rounded,
+                  submitIcon: RI.personAdd,
                   onSubmit: (v) => s.post('admin/customers', v),
                 ),
               ),

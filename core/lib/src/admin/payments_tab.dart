@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/royal_button.dart';
 import 'admin_home.dart';
 import 'connection_screen.dart';
+import '../app/ricons.dart';
 
 /// Payments customers sent from their account, to approve or reject.
 class PaymentsTab extends StatefulWidget {
@@ -83,7 +84,7 @@ class PaymentsTabState extends State<PaymentsTab> {
                     children: [
                       if (!_busy && _rows.isEmpty)
                         EmptyState(
-                          icon: Icons.fact_check_rounded,
+                          icon: RI.factCheck,
                           text: _status == 'pending' ? 'No payments waiting. All checked!' : 'Nothing here yet.',
                         ),
                       for (final p in _rows)
@@ -135,9 +136,9 @@ class PaymentCard extends StatelessWidget {
       context,
       title: 'Reject payment',
       builder: (ctx) => ActionForm(
-        fields: const [FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: Icons.info_rounded)],
+        fields: const [FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info)],
         submitLabel: 'Reject',
-        submitIcon: Icons.close_rounded,
+        submitIcon: RI.close,
         onSubmit: (v) => session.post('admin/payments/${p.n('id')}/reject', v),
       ),
     );
@@ -150,7 +151,7 @@ class PaymentCard extends StatelessWidget {
     final pending = p.s('status') == 'pending';
     return Section(
       title: customer == null ? 'Payment to check' : customer.s('name'),
-      icon: Icons.payments_rounded,
+      icon: RI.payments,
       trailing: StatusPill(pending ? 'review' : p.s('status'), p.s('status_label')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -193,9 +194,9 @@ class PaymentCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(child: RoyalButton(secondary: true, label: 'Reject', icon: Icons.close_rounded, onPressed: () => _reject(context))),
+                Expanded(child: RoyalButton(secondary: true, label: 'Reject', icon: RI.close, onPressed: () => _reject(context))),
                 const SizedBox(width: 10),
-                Expanded(child: RoyalButton(label: 'Approve', icon: Icons.check_rounded, onPressed: () => _approve(context))),
+                Expanded(child: RoyalButton(label: 'Approve', icon: RI.check, onPressed: () => _approve(context))),
               ],
             ),
           ],

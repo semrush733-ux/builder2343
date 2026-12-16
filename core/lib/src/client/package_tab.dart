@@ -8,6 +8,7 @@ import '../widgets/royal_button.dart';
 import 'bills_tab.dart';
 import 'client_home.dart';
 import 'home_tab.dart';
+import '../app/ricons.dart';
 
 /// Current package, change requests and paying months ahead.
 class PackageTab extends StatelessWidget {
@@ -50,7 +51,7 @@ class PackageTab extends StatelessWidget {
       return const PageList(
         children: [
           EmptyState(
-            icon: Icons.speed_rounded,
+            icon: RI.speed,
             text: 'Your package details show here once your connection is active.',
           ),
         ],
@@ -66,7 +67,7 @@ class PackageTab extends StatelessWidget {
         if (conn.texts('features').isNotEmpty)
           Section(
             title: 'Included',
-            icon: Icons.star_rounded,
+            icon: RI.star,
             child: Column(
               children: [
                 for (final f in conn.texts('features'))
@@ -74,7 +75,7 @@ class PackageTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded, color: RoyalColors.gold, size: 18),
+                        const RIcon(RI.checkCircle, color: RoyalColors.gold, size: 18),
                         const SizedBox(width: 10),
                         Expanded(child: Text(f, style: const TextStyle(color: RoyalColors.ink))),
                       ],
@@ -86,7 +87,7 @@ class PackageTab extends StatelessWidget {
         if (requested != null)
           Section(
             title: 'Change requested',
-            icon: Icons.swap_vert_rounded,
+            icon: RI.swapVert,
             trailing: const StatusPill('pending', 'Waiting'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -94,13 +95,13 @@ class PackageTab extends StatelessWidget {
                 Text('You asked to move to ${requested.n('speed')} Mbps (${requested.money('price')}/month). Our team will confirm it.',
                     style: const TextStyle(color: RoyalColors.ink, height: 1.4)),
                 const SizedBox(height: 12),
-                RoyalButton(secondary: true, label: 'Cancel my request', icon: Icons.close_rounded, onPressed: () => _cancelRequest(context)),
+                RoyalButton(secondary: true, label: 'Cancel my request', icon: RI.close, onPressed: () => _cancelRequest(context)),
               ],
             ),
           ),
         Section(
           title: 'Pay in advance',
-          icon: Icons.event_repeat_rounded,
+          icon: RI.eventRepeat,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -127,13 +128,13 @@ class PackageTab extends StatelessWidget {
         if (requested == null)
           Section(
             title: 'Change package',
-            icon: Icons.swap_vert_rounded,
+            icon: RI.swapVert,
             child: Column(
               children: [
                 for (final p in packages)
                   if (p.n('id') != conn.n('package_id'))
                     RoyalTile(
-                      leading: IconDisc(p.n('speed') > conn.n('speed') ? Icons.trending_up_rounded : Icons.trending_down_rounded),
+                      leading: IconDisc(p.n('speed') > conn.n('speed') ? RI.trendingUp : RI.trendingDown),
                       title: '${p.n('speed')} Mbps · ${p.s('name')}',
                       subtitle: '${p.money('price')}/month',
                       trailing: p.b('popular') ? const StatusPill('due', 'Popular') : null,

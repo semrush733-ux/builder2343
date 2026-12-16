@@ -12,6 +12,7 @@ import '../screens/auth_layout.dart';
 import '../theme.dart';
 import '../widgets/royal_button.dart';
 import '../widgets/royal_field.dart';
+import '../app/ricons.dart';
 
 /// Send a payment for a bill: where, how much, when, and a screenshot.
 class PayScreen extends StatefulWidget {
@@ -117,7 +118,7 @@ class _PayScreenState extends State<PayScreen> {
                 if (_formError != null) ...[FormAlert(_formError!), const SizedBox(height: 14)],
                 RoyalPicker(
                   label: 'Paid to',
-                  icon: Icons.account_balance_wallet_rounded,
+                  icon: RI.accountBalanceWallet,
                   options: options,
                   value: _account,
                   error: _errors['account_id'],
@@ -129,7 +130,7 @@ class _PayScreenState extends State<PayScreen> {
                     controller: _paidTo,
                     label: 'Where did you pay?',
                     hint: 'e.g. JazzCash 0300-1234567',
-                    icon: Icons.edit_location_alt_rounded,
+                    icon: RI.editLocationAlt,
                     error: _errors['paid_to'],
                   ),
                 ],
@@ -137,7 +138,7 @@ class _PayScreenState extends State<PayScreen> {
                 RoyalField(
                   controller: _amount,
                   label: 'Amount paid',
-                  icon: Icons.payments_rounded,
+                  icon: RI.payments,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   error: _errors['amount'],
@@ -145,12 +146,12 @@ class _PayScreenState extends State<PayScreen> {
                 const SizedBox(height: 12),
                 RoyalDateField(label: 'Date paid', value: _date, error: _errors['paid_on'], onChanged: (v) => setState(() => _date = v)),
                 const SizedBox(height: 12),
-                RoyalField(controller: _ref, label: 'Transaction ID (optional)', icon: Icons.tag_rounded),
+                RoyalField(controller: _ref, label: 'Transaction ID (optional)', icon: RI.tag),
                 const SizedBox(height: 12),
                 RoyalField(
                   controller: _note,
                   label: 'Note (optional)',
-                  icon: Icons.notes_rounded,
+                  icon: RI.notes,
                   maxLines: 3,
                   keyboardType: TextInputType.multiline,
                   textInputAction: TextInputAction.newline,
@@ -160,7 +161,7 @@ class _PayScreenState extends State<PayScreen> {
           ),
           Section(
             title: 'Payment screenshot',
-            icon: Icons.image_rounded,
+            icon: RI.image,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -190,18 +191,18 @@ class _PayScreenState extends State<PayScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: QuickAction(icon: Icons.photo_library_rounded, label: 'Gallery', onTap: () => _pick(ImageSource.gallery)),
+                      child: QuickAction(icon: RI.photoLibrary, label: 'Gallery', onTap: () => _pick(ImageSource.gallery)),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: QuickAction(icon: Icons.photo_camera_rounded, label: 'Camera', onTap: () => _pick(ImageSource.camera)),
+                      child: QuickAction(icon: RI.photoCamera, label: 'Camera', onTap: () => _pick(ImageSource.camera)),
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          RoyalButton(label: 'Send payment', icon: Icons.send_rounded, loading: _busy, onPressed: _submit),
+          RoyalButton(label: 'Send payment', icon: RI.send, loading: _busy, onPressed: _submit),
         ],
       ),
     );

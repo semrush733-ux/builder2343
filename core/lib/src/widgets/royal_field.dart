@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Text input in the royal style, with a gold icon and an error line.
 class RoyalField extends StatefulWidget {
@@ -23,7 +24,7 @@ class RoyalField extends StatefulWidget {
   });
 
   final String label;
-  final IconData icon;
+  final String icon;
   final TextEditingController? controller;
   final String? error;
   final String? hint;
@@ -73,11 +74,11 @@ class _RoyalFieldState extends State<RoyalField> {
         floatingLabelStyle: const TextStyle(color: RoyalColors.gold, fontWeight: FontWeight.w600),
         hintStyle: TextStyle(color: RoyalColors.muted.withValues(alpha: 0.6)),
         errorStyle: const TextStyle(color: RoyalColors.danger),
-        prefixIcon: Icon(widget.icon, color: RoyalColors.gold),
+        prefixIcon: RIcon(widget.icon, color: RoyalColors.gold),
         suffixIcon: widget.password
             ? IconButton(
                 tooltip: _hidden ? 'Show password' : 'Hide password',
-                icon: Icon(_hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: RoyalColors.muted),
+                icon: RIcon(_hidden ? RI.visibility : RI.visibilityOff, color: RoyalColors.muted),
                 onPressed: () => setState(() => _hidden = !_hidden),
               )
             : null,

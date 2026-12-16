@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/package_carousel.dart';
 import '../widgets/royal_button.dart';
 import '../widgets/royal_field.dart';
+import '../app/ricons.dart';
 
 /// New connection request for a customer who has none (or was cancelled).
 class RequestScreen extends StatefulWidget {
@@ -84,29 +85,29 @@ class _RequestScreenState extends State<RequestScreen> {
           const SizedBox(height: 12),
           Section(
             title: 'Installation address',
-            icon: Icons.home_rounded,
+            icon: RI.home,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_formError != null) ...[FormAlert(_formError!), const SizedBox(height: 12)],
                 if (areas.isEmpty)
-                  RoyalField(controller: _areaText, label: 'Area', icon: Icons.map_rounded, error: _errors['area'])
+                  RoyalField(controller: _areaText, label: 'Area', icon: RI.map, error: _errors['area'])
                 else
                   RoyalPicker(
                     label: 'Area',
-                    icon: Icons.map_rounded,
+                    icon: RI.map,
                     options: [for (final a in areas) (a, a)],
                     value: _area,
                     error: _errors['area'],
                     onChanged: (v) => setState(() => _area = v),
                   ),
                 const SizedBox(height: 12),
-                RoyalField(controller: _address, label: 'Full address', icon: Icons.location_on_rounded, maxLines: 3, error: _errors['address']),
+                RoyalField(controller: _address, label: 'Full address', icon: RI.locationOn, maxLines: 3, error: _errors['address']),
                 const SizedBox(height: 12),
                 RoyalField(
                   controller: _note,
                   label: 'Note for our team (optional)',
-                  icon: Icons.edit_note_rounded,
+                  icon: RI.editNote,
                   maxLines: 3,
                   keyboardType: TextInputType.multiline,
                   textInputAction: TextInputAction.newline,
@@ -114,7 +115,7 @@ class _RequestScreenState extends State<RequestScreen> {
               ],
             ),
           ),
-          RoyalButton(label: 'Send request', icon: Icons.send_rounded, loading: _busy, onPressed: _send),
+          RoyalButton(label: 'Send request', icon: RI.send, loading: _busy, onPressed: _send),
         ],
       ),
     );

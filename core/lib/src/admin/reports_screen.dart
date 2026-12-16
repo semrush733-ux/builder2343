@@ -4,6 +4,7 @@ import '../app/json.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../theme.dart';
+import '../app/ricons.dart';
 
 /// Money and bills for one month.
 class ReportsScreen extends StatefulWidget {
@@ -44,37 +45,37 @@ class _ReportsScreenState extends State<ReportsScreen> {
             children: [
               Row(
                 children: [
-                  IconButton(onPressed: () => _shift(-1), icon: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 30)),
+                  IconButton(onPressed: () => _shift(-1), icon: const RIcon(RI.chevronLeft, color: Colors.white, size: 30)),
                   Expanded(
                     child: Text(d.s('month_label'), textAlign: TextAlign.center,
                         style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
                   ),
-                  IconButton(onPressed: () => _shift(1), icon: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 30)),
+                  IconButton(onPressed: () => _shift(1), icon: const RIcon(RI.chevronRight, color: Colors.white, size: 30)),
                 ],
               ),
               const SizedBox(height: 10),
               TileGrid(
                 children: [
-                  StatTile(label: 'Collected', value: got.money('total'), sub: '${got.n('count')} payments', icon: Icons.savings_rounded, color: RoyalColors.success),
-                  StatTile(label: 'Bills made', value: made.money('total'), sub: '${made.n('count')} bills', icon: Icons.receipt_long_rounded, color: RoyalColors.blue),
-                  StatTile(label: 'Of these, paid', value: made.money('paid_total'), sub: '${made.n('paid_count')} bills', icon: Icons.verified_rounded, color: RoyalColors.success),
-                  StatTile(label: 'Of these, unpaid', value: made.money('unpaid_total'), sub: '${made.n('unpaid_count')} bills', icon: Icons.pending_actions_rounded),
-                  StatTile(label: 'All open bills', value: open.money('total'), sub: '${open.n('count')} bills', icon: Icons.account_balance_rounded, color: RoyalColors.danger),
-                  StatTile(label: 'New connections', value: '${d.n('new_connections')}', icon: Icons.router_rounded, color: const Color(0xFFA78BFA)),
+                  StatTile(label: 'Collected', value: got.money('total'), sub: '${got.n('count')} payments', icon: RI.savings, color: RoyalColors.success),
+                  StatTile(label: 'Bills made', value: made.money('total'), sub: '${made.n('count')} bills', icon: RI.receiptLong, color: RoyalColors.blue),
+                  StatTile(label: 'Of these, paid', value: made.money('paid_total'), sub: '${made.n('paid_count')} bills', icon: RI.verified, color: RoyalColors.success),
+                  StatTile(label: 'Of these, unpaid', value: made.money('unpaid_total'), sub: '${made.n('unpaid_count')} bills', icon: RI.pendingActions),
+                  StatTile(label: 'All open bills', value: open.money('total'), sub: '${open.n('count')} bills', icon: RI.accountBalance, color: RoyalColors.danger),
+                  StatTile(label: 'New connections', value: '${d.n('new_connections')}', icon: RI.router, color: const Color(0xFFA78BFA)),
                 ],
               ),
               const SizedBox(height: 16),
-              Section(title: '6 months', icon: Icons.bar_chart_rounded, child: TrendChart(points: d.list('trend'))),
+              Section(title: '6 months', icon: RI.barChart, child: TrendChart(points: d.list('trend'))),
               if (d.list('by_method').isNotEmpty)
                 Section(
                   title: 'By payment way',
-                  icon: Icons.payments_rounded,
+                  icon: RI.payments,
                   child: Column(children: [for (final m in d.list('by_method')) InfoRow('${m.s('label')} (${m.n('count')})', m.money('total'), strong: true)]),
                 ),
               if (d.list('by_account').isNotEmpty)
                 Section(
                   title: 'By account',
-                  icon: Icons.account_balance_wallet_rounded,
+                  icon: RI.accountBalanceWallet,
                   child: Column(children: [for (final m in d.list('by_account')) InfoRow('${m.s('label')} (${m.n('count')})', m.money('total'))]),
                 ),
             ],
