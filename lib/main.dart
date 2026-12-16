@@ -10,6 +10,7 @@ import 'screens/intro.dart';
 import 'start.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'widgets.dart' show SnowFall, snowVisible;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -43,7 +44,17 @@ class B1GApp extends StatelessWidget {
       builder: (context, child) => Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (_) => InputMode.remote = false,
-        child: AppGate(child: child ?? const SizedBox()),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            AppGate(child: child ?? const SizedBox()),
+            // Gentle snow over the whole screen of every page except the video player.
+            ValueListenableBuilder<bool>(
+              valueListenable: snowVisible,
+              builder: (_, on, __) => on ? const SnowFall() : const SizedBox.shrink(),
+            ),
+          ],
+        ),
       ),
       // Start animation with its sound, then the app.
       home: IntroGate(next: Backend.allowed ? startScreen() : const ActivationScreen()),

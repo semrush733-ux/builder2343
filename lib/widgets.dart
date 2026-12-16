@@ -708,3 +708,6 @@ class _SnowPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SnowPainter old) => false;
 }
+
+/// Snow is hidden while a video plays, and shown on every other screen.
+final ValueNotifier<bool> snowVisible = ValueNotifier<bool>(true);

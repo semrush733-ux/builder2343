@@ -359,8 +359,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           _homeContent(),
-          // Gentle winter snow drifting down over everything (never takes focus or touches).
-          const SnowFall(),
         ],
       ),
     );

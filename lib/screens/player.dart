@@ -185,6 +185,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   @override
   void initState() {
     super.initState();
+    Future<void>.microtask(() => snowVisible.value = false);
     _index = widget.index < 0 || widget.index >= widget.entries.length ? 0 : widget.index;
     _resetEngine();
     WidgetsBinding.instance.addObserver(this);
@@ -262,6 +263,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    Future<void>.microtask(() => snowVisible.value = true);
     WidgetsBinding.instance.removeObserver(this);
     _generation++;
     _accepting = false;
