@@ -7,6 +7,7 @@ import '../engine.dart';
 import '../i18n.dart';
 import '../parental.dart';
 import '../input_mode.dart';
+import '../country.dart';
 import '../store.dart';
 import '../stream_lang.dart';
 import '../theme.dart';
@@ -282,6 +283,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
     try {
       final cats = await widget.api.categories(widget.kind);
       if (!mounted) return;
+      Store.noteCategories(widget.kind, cats);
       setState(() => _cats = cats);
       log('browse ${widget.kind.name} categories=${cats.length}');
       // The server's first category opens straight away; "All" stays one row above it.
@@ -976,6 +978,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
         final locked = Store.isLocked(widget.kind, cat.id) && !Store.parentalUnlocked;
         return _CategoryRow(
           icon: locked ? Icons.lock_rounded : null,
+          flag: Store.categoryCountry(widget.kind, cat.id),
           name: cat.name,
           selected: _selected == cat.id,
           autofocus: _selected == cat.id,
@@ -1052,9 +1055,11 @@ class _CategoryRow extends StatelessWidget {
     required this.onTap,
     this.onFocus,
     this.icon,
+    this.flag,
     this.autofocus = false,
   });
 
+  final String? flag;
   final String name;
   final bool selected;
   final VoidCallback onTap;
@@ -1079,6 +1084,9 @@ class _CategoryRow extends StatelessWidget {
             children: [
               if (icon != null) ...[
                 Icon(icon, size: 17, color: C.accent),
+                const SizedBox(width: 8),
+              ] else if (flag != null) ...[
+                CountryFlag(flag!, size: 15),
                 const SizedBox(width: 8),
               ],
               Expanded(
@@ -1138,6 +1146,7 @@ class _ChannelTile extends StatelessWidget {
             ),
             SizedBox(width: 40, height: 40, child: NetImage(item.icon, cacheWidth: 96)),
             const SizedBox(width: 10),
+            if (Store.channelCountry(item) case final cc?) ...[CountryFlag(cc, size: 14), const SizedBox(width: 7)],
             Expanded(
               child: Text(
                 item.name,

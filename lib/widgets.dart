@@ -498,7 +498,7 @@ class SoftDots extends StatefulWidget {
 
 class _SoftDotsState extends State<SoftDots> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat();
 
   @override
   void dispose() {
@@ -547,10 +547,9 @@ class _RingPainter extends CustomPainter {
     final t = a.value;
     final stroke = size.width * 0.075;
     final rect = Rect.fromLTWH(stroke, stroke, size.width - 2 * stroke, size.height - 2 * stroke);
-    // The arc turns steadily while its length breathes between a short and a long piece.
-    final breathe = 0.5 - 0.5 * math.cos(t * 2 * math.pi);
-    final sweep = (0.35 + 1.35 * breathe) * math.pi;
-    final start = t * 2 * math.pi * 1.0 - math.pi / 2 + breathe * math.pi * 0.6;
+    // The arc just keeps turning the same way at one steady speed (no back-and-forth).
+    final sweep = 1.2 * math.pi;
+    final start = t * 2 * math.pi - math.pi / 2;
     final shader = SweepGradient(
       startAngle: 0,
       endAngle: sweep,

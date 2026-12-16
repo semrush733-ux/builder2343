@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../i18n.dart';
 import '../backend.dart';
+import '../country.dart';
 import '../m3u.dart';
 import '../store.dart';
 import '../theme.dart';
@@ -69,6 +70,87 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _open(XKind kind) {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BrowseScreen(api: widget.api, kind: kind)));
+  }
+
+  /// The country picker at the top: Live TV then shows that country's channels only
+  /// (movies and series stay worldwide). "All countries" shows everything.
+  Future<void> _chooseCountry() async {
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: C.panel,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 120, vertical: 40),
+        child: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
+                child: Row(
+                  children: [
+                    const Icon(Icons.public_rounded, color: C.accent),
+                    const SizedBox(width: 10),
+                    Text(t('Choose your country'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Text(
+                  t('Live TV shows only this country. Movies and series stay worldwide.'),
+                  style: const TextStyle(fontSize: 12.5, color: C.dim),
+                ),
+              ),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  children: [
+                    _countryRow(ctx, '', t('All countries')),
+                    for (final c in kCountries) _countryRow(ctx, c.code, c.name),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    Store.setCountry(picked);
+    setState(() {});
+  }
+
+  Widget _countryRow(BuildContext ctx, String code, String name) {
+    final on = Store.country == code;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: TvFocus(
+        autofocus: on,
+        selected: on,
+        color: C.card,
+        radius: 8,
+        onTap: () => Navigator.of(ctx).pop(code),
+        child: SizedBox(
+          height: 44,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 30,
+                  child: code.isEmpty ? const Icon(Icons.public_rounded, size: 20, color: C.dim) : CountryFlag(code, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(name, style: TextStyle(fontSize: 15, fontWeight: on ? FontWeight.w800 : FontWeight.w500))),
+                if (on) const Icon(Icons.check_circle_rounded, size: 20, color: C.accent),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void _openCatchup() {
@@ -300,6 +382,27 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: const Padding(
                     padding: EdgeInsets.all(8),
                     child: Icon(Icons.speed_rounded, size: 20, color: C.dim),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TvFocus(
+                  onTap: _chooseCountry,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (Store.country.isEmpty)
+                          const Icon(Icons.public_rounded, size: 18, color: C.dim)
+                        else
+                          CountryFlag(Store.country, size: 18),
+                        const SizedBox(width: 8),
+                        Text(Store.country.isEmpty ? t('All countries') : countryName(Store.country),
+                            style: const TextStyle(fontSize: 14)),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.arrow_drop_down_rounded, size: 20, color: C.dim),
+                      ],
+                    ),
                   ),
                 ),
                 const Spacer(),

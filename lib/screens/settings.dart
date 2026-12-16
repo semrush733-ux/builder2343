@@ -374,7 +374,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 12),
         Expanded(
           child: _catList(
-            isOn: (c) => !Store.isHidden(_kind, c.id),
+            isOn: (c) => !Store.isHiddenSetting(_kind, c.id),
             onIcon: Icons.check_box_rounded,
             offIcon: Icons.check_box_outline_blank_rounded,
             onColor: C.accent,
