@@ -42,6 +42,7 @@ class BillsTabState extends State<BillsTab> {
         Expanded(
           child: Loader(
             key: _loader,
+            cacheKey: 'bills',
             load: () => widget.session.get('me/invoices', query: {'filter': _filter}),
             builder: (ctx, d, reload) {
               final rows = d.list('invoices');

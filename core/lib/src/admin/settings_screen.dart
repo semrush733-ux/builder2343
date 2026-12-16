@@ -5,6 +5,7 @@ import '../app/json.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../app/ricons.dart';
+import '../theme.dart';
 
 /// Business, billing and email settings (same as the website's Settings page).
 class SettingsScreen extends StatelessWidget {
@@ -24,6 +25,30 @@ class SettingsScreen extends StatelessWidget {
           String on(String k) => st.n(k) == 1 ? '1' : '';
           return PageList(
             children: [
+              Section(
+                title: 'Instant notifications (Firebase)',
+                icon: RI.bellRing,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        StatusPill(st.b('push_ready') ? 'active' : 'pending', st.b('push_ready') ? 'Set up' : 'Not set up'),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => runAction(context, () => session.post('admin/push-test')),
+                          child: const Text('Test Firebase', style: TextStyle(color: RoyalColors.goldLight, fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                    if (st.s('push_error').isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text('Last error: ${st.s('push_error')}', style: const TextStyle(color: RoyalColors.danger, fontSize: 12.5)),
+                      ),
+                  ],
+                ),
+              ),
               Section(
                 child: ActionForm(
                   popOnDone: false,
@@ -45,6 +70,10 @@ class SettingsScreen extends StatelessWidget {
                     FieldSpec('invoice_note', 'Note on invoices', icon: RI.notes, initial: v('invoice_note')),
                     FieldSpec('reminder_days', 'Bill reminders start … days before the due date', kind: FieldKind.number, icon: RI.alarm, initial: v('reminder_days').isEmpty ? '5' : v('reminder_days')),
                     FieldSpec('reminder_email', 'Also email the daily bill reminders', kind: FieldKind.toggle, initial: st.n('reminder_email') == 1 || !st.containsKey('reminder_email') ? '1' : ''),
+                    FieldSpec('fcm_api_key', 'Firebase: Android app API key', icon: RI.key, initial: v('fcm_api_key')),
+                    FieldSpec('fcm_app_id', 'Firebase: Android app ID', icon: RI.tag, initial: v('fcm_app_id')),
+                    FieldSpec('fcm_sender_id', 'Firebase: Sender ID (project number)', kind: FieldKind.number, icon: RI.numbers, initial: v('fcm_sender_id')),
+                    const FieldSpec('fcm_service_account', 'Firebase: service account key (paste JSON, empty = keep)', kind: FieldKind.multiline, icon: RI.lock),
                     FieldSpec('email_alerts', 'Email me about requests and payments', kind: FieldKind.toggle, initial: on('email_alerts')),
                     FieldSpec('verify_email', 'New customers must confirm their email', kind: FieldKind.toggle, initial: on('verify_email')),
                     FieldSpec('email_customers', 'Email customers about bills and payments', kind: FieldKind.toggle, initial: on('email_customers')),

@@ -18,6 +18,8 @@ dependencies:
   flutter_local_notifications: ^19.4.0
   workmanager: ^0.10.10
   shared_preferences: ^2.3.3
+  firebase_core: any
+  firebase_messaging: any
 
 flutter:
   uses-material-design: true

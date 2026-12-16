@@ -37,7 +37,16 @@ class ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
     super.initState();
     s.onExpired = () => _toLogin('Please log in again.');
     WidgetsBinding.instance.addObserver(this);
-    RoyalNotifier.start(s.config).then((_) => _checkNotices());
+    RoyalNotifier.start(
+      s,
+      onArrive: () {
+        _checkNotices();
+        refreshAll();
+      },
+      onOpen: () {
+        if (mounted) _openNotices();
+      },
+    ).then((_) => _checkNotices());
   }
 
   @override
@@ -85,7 +94,7 @@ class ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
   Future<void> logout() async {
     final yes = await confirmAsk(context, title: 'Log out?', message: 'You will need your password to log in again.', yes: 'Log out');
     if (!yes) return;
-    await RoyalNotifier.stop();
+    await RoyalNotifier.stop(s);
     await s.logout();
     _toLogin('You have logged out.');
   }
@@ -130,16 +139,19 @@ class ClientHomeState extends State<ClientHome> with WidgetsBindingObserver {
         children: [
           Loader(
             key: _homeKey,
+            cacheKey: 'me',
             load: () => s.get('me'),
             builder: (ctx, me, reload) => HomeTab(home: this, session: s, me: me),
           ),
           Loader(
             key: _packageKey,
+            cacheKey: 'me',
             load: () => s.get('me'),
             builder: (ctx, me, reload) => PackageTab(home: this, session: s, me: me),
           ),
           BillsTab(key: _billsKey, home: this, session: s),
           Loader(
+            cacheKey: 'me',
             load: () => s.get('me'),
             builder: (ctx, me, reload) => ProfileTab(home: this, session: s, me: me, reload: reload),
           ),

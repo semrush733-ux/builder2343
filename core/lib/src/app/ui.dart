@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -104,9 +107,12 @@ class RoyalNavBar extends StatelessWidget {
 
 /// Loads data from the website and shows it, with pull-to-refresh and retry.
 class Loader extends StatefulWidget {
-  const Loader({super.key, required this.load, required this.builder});
+  const Loader({super.key, required this.load, required this.builder, this.cacheKey});
 
   final Future<Json> Function() load;
+
+  /// Keep the last answer on the phone and show it at once next time.
+  final String? cacheKey;
 
   /// Builds the content. Call [reload] after a change.
   final Widget Function(BuildContext context, Json data, Future<void> Function() reload) builder;
@@ -123,7 +129,21 @@ class LoaderState extends State<Loader> {
   @override
   void initState() {
     super.initState();
+    _fromCache();
     reload();
+  }
+
+  String get _cacheName => 'rn_cache_${widget.cacheKey}';
+
+  Future<void> _fromCache() async {
+    if (widget.cacheKey == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheName);
+      if (raw != null && _data == null && mounted) {
+        setState(() => _data = Map<String, dynamic>.from(jsonDecode(raw) as Map));
+      }
+    } catch (_) {}
   }
 
   Future<void> reload() async {
@@ -135,6 +155,12 @@ class LoaderState extends State<Loader> {
           _data = d;
           _error = null;
         });
+      }
+      if (widget.cacheKey != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_cacheName, jsonEncode(d));
+        } catch (_) {}
       }
     } on RoyalApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/notifier.dart';
 import '../app/session.dart';
 import '../app/ui.dart';
 import '../screens/login_screen.dart';
@@ -49,6 +50,7 @@ class AdminHomeState extends State<AdminHome> {
   Future<void> logout() async {
     final yes = await confirmAsk(context, title: 'Log out?', message: 'You will need your password to log in again.', yes: 'Log out');
     if (!yes) return;
+    await RoyalNotifier.stop(s);
     await s.logout();
     _toLogin('You have logged out.');
   }

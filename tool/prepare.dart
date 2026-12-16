@@ -32,6 +32,7 @@ Future<void> main(List<String> args) async {
   _patchAndroid(dir, label);
   _patchSigning(dir);
   _patchDesugaring(dir);
+  _addNotificationIcon(root, dir);
   _patchIos(dir, label);
 
   await _run('flutter', ['pub', 'get'], dir);
@@ -101,6 +102,32 @@ void _patchDesugaring(Directory dir) {
   s = '$s\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n';
   f.writeAsStringSync(s);
   stdout.writeln('Android: library desugaring on (for notifications).');
+}
+
+/// Small white status-bar icon for notifications, and Firebase defaults.
+void _addNotificationIcon(String root, Directory dir) {
+  for (final d in ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+    final src = File('$root/tool/notif_icon/$d.png');
+    if (!src.existsSync()) continue;
+    final out = Directory('${dir.path}/android/app/src/main/res/drawable-$d')..createSync(recursive: true);
+    src.copySync('${out.path}/ic_stat_royal.png');
+  }
+  final f = File('${dir.path}/android/app/src/main/AndroidManifest.xml');
+  var s = f.readAsStringSync();
+  if (!s.contains('default_notification_icon')) {
+    s = s.replaceFirst(
+      '</application>',
+      '    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_royal"/>\n'
+          '        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/royal_gold"/>\n'
+          '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="royal_net_push"/>\n'
+          '    </application>',
+    );
+    f.writeAsStringSync(s);
+  }
+  final colors = File('${dir.path}/android/app/src/main/res/values/royal_colors.xml');
+  colors.parent.createSync(recursive: true);
+  colors.writeAsStringSync('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="royal_gold">#FBBF24</color>\n</resources>\n');
+  stdout.writeln('Android: notification icon and Firebase defaults set.');
 }
 
 void _patchIos(Directory dir, String label) {

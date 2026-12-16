@@ -19,6 +19,7 @@ class DashboardTab extends StatelessWidget {
     final s = home.s;
     return Loader(
       key: home.dashboardKey,
+      cacheKey: 'admin_dashboard',
       load: () async {
         final d = await s.get('admin/dashboard');
         home.setPaymentsToCheck(d.o('stats')?.n('payments_to_check') ?? 0);
