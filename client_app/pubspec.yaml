@@ -1,0 +1,40 @@
+name: royal_net_client
+description: "Royal Net – customer app"
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  royal_core:
+    path: ../core
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.1
+  flutter_native_splash: ^2.4.1
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/icon.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#0A1640"
+  adaptive_icon_foreground: assets/icon_foreground.png
+
+flutter_native_splash:
+  color: "#040A22"
+  image: assets/splash.png
+  android_12:
+    color: "#040A22"
+    image: assets/splash.png

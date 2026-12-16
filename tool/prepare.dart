@@ -1,0 +1,81 @@
+// Prepares an app folder for building: creates the Android and iOS projects,
+// sets the app name and permissions, then makes the icons and splash screen.
+//
+// From the royal-net-apps folder:
+//   dart tool/prepare.dart client
+//   dart tool/prepare.dart admin
+//
+// Safe to run again: it only adds what is missing.
+
+import 'dart:io';
+
+const _apps = {
+  'client': ('client_app', 'royal_net_client', 'Royal Net'),
+  'admin': ('admin_app', 'royal_net_admin', 'Royal Net Admin'),
+};
+
+Future<void> main(List<String> args) async {
+  if (args.isEmpty || !_apps.containsKey(args.first)) {
+    stderr.writeln('Usage: dart tool/prepare.dart client|admin');
+    exit(64);
+  }
+  final (folder, package, label) = _apps[args.first]!;
+  final root = File.fromUri(Platform.script).parent.parent.path;
+  final dir = Directory('$root${Platform.pathSeparator}$folder');
+
+  if (!Directory('${dir.path}/android').existsSync() || !Directory('${dir.path}/ios').existsSync()) {
+    await _run('flutter', ['create', '--org', 'pk.royalnet', '--project-name', package, '--platforms', 'android,ios', '.'], dir);
+    final sample = File('${dir.path}/test/widget_test.dart');
+    if (sample.existsSync()) sample.deleteSync();
+  }
+
+  _patchAndroid(dir, label);
+  _patchIos(dir, label);
+
+  await _run('flutter', ['pub', 'get'], dir);
+  await _run('dart', ['run', 'flutter_launcher_icons'], dir);
+  await _run('dart', ['run', 'flutter_native_splash:create'], dir);
+  stdout.writeln('\n$label is ready. Build it with:  cd $folder  then  flutter build apk --release');
+}
+
+void _patchAndroid(Directory dir, String label) {
+  final f = File('${dir.path}/android/app/src/main/AndroidManifest.xml');
+  var s = f.readAsStringSync();
+  if (!s.contains('android.permission.INTERNET')) {
+    s = s.replaceFirst('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application');
+  }
+  s = s.replaceFirst(RegExp(r'android:label="[^"]*"'), 'android:label="$label"');
+  f.writeAsStringSync(s);
+  stdout.writeln('Android: name "$label", internet permission set.');
+}
+
+void _patchIos(Directory dir, String label) {
+  final f = File('${dir.path}/ios/Runner/Info.plist');
+  var s = f.readAsStringSync();
+  s = s.replaceFirst(
+    RegExp(r'<key>CFBundleDisplayName</key>\s*<string>[^<]*</string>'),
+    '<key>CFBundleDisplayName</key>\n\t<string>$label</string>',
+  );
+  const extra = {
+    'NSPhotoLibraryUsageDescription': 'Choose a payment screenshot to upload to your account.',
+    'NSCameraUsageDescription': 'Take a photo of your payment receipt to upload it.',
+  };
+  extra.forEach((key, text) {
+    if (!s.contains('<key>$key</key>')) {
+      final end = s.lastIndexOf('</dict>');
+      s = '${s.substring(0, end)}\t<key>$key</key>\n\t<string>$text</string>\n${s.substring(end)}';
+    }
+  });
+  f.writeAsStringSync(s);
+  stdout.writeln('iOS: name "$label", photo and camera notes set.');
+}
+
+Future<void> _run(String cmd, List<String> args, Directory dir) async {
+  stdout.writeln('\n> $cmd ${args.join(' ')}');
+  final p = await Process.start(cmd, args, workingDirectory: dir.path, runInShell: true, mode: ProcessStartMode.inheritStdio);
+  final code = await p.exitCode;
+  if (code != 0) {
+    stderr.writeln('"$cmd ${args.join(' ')}" failed (exit code $code).');
+    exit(code);
+  }
+}

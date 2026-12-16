@@ -1,0 +1,58 @@
+name: Build Royal Net apps
+
+# Runs when you push to GitHub, or from the Actions tab ("Run workflow").
+on:
+  push:
+    branches: [main, master, royal-net-apps]
+  workflow_dispatch:
+
+jobs:
+  android:
+    name: Android APK (${{ matrix.app }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Prepare app
+        run: dart tool/prepare.dart ${{ matrix.app }}
+      - name: Build APK
+        working-directory: ${{ matrix.app }}_app
+        run: flutter build apk --release
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp ${{ matrix.app }}_app/build/app/outputs/flutter-apk/app-release.apk out/royal-net-${{ matrix.app }}-app.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royal-net-${{ matrix.app }}-apk
+          path: out/*.apk
+
+  ios:
+    name: iOS build check (${{ matrix.app }}, unsigned)
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [client, admin]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Prepare app
+        run: dart tool/prepare.dart ${{ matrix.app }}
+      - name: Build iOS (no signing)
+        working-directory: ${{ matrix.app }}_app
+        run: flutter build ios --release --no-codesign
