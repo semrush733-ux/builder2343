@@ -11,7 +11,7 @@ import '../widgets/royal_emblem.dart';
 import '../widgets/royal_field.dart';
 import '../widgets/royal_wordmark.dart';
 import 'auth_layout.dart';
-import 'portal_screen.dart';
+import '../app/home_router.dart';
 import 'signup_screen.dart';
 import 'verify_screen.dart';
 
@@ -64,7 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await _store.saveToken(s.token!);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(builder: (_) => PortalScreen(config: widget.config, token: s.token!, openUrl: s.openUrl)),
+        MaterialPageRoute<void>(builder: (_) => royalHome(widget.config, s.token!, name: s.name)),
         (_) => false,
       );
     } on RoyalApiException catch (e) {

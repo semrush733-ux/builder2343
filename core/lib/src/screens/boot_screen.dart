@@ -9,7 +9,7 @@ import '../widgets/royal_button.dart';
 import '../widgets/royal_emblem.dart';
 import '../widgets/royal_wordmark.dart';
 import 'login_screen.dart';
-import 'portal_screen.dart';
+import '../app/home_router.dart';
 
 /// First screen: opens the saved session, or shows the login screen.
 class BootScreen extends StatefulWidget {
@@ -42,7 +42,7 @@ class _BootScreenState extends State<BootScreen> {
     } else {
       try {
         final s = await _api.session(token);
-        next = PortalScreen(config: widget.config, token: token, openUrl: s.openUrl);
+        next = royalHome(widget.config, token, name: s.name);
       } on RoyalApiException catch (e) {
         if (e.isOffline || e.code == 'server') {
           if (mounted) setState(() => _error = e.message);

@@ -26,6 +26,11 @@ jobs:
           cache: true
       - name: Prepare app
         run: dart tool/prepare.dart ${{ matrix.app }}
+      - name: Check the Dart code
+        working-directory: core
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
       - name: Build APK
         working-directory: ${{ matrix.app }}_app
         # Retries when a download on the build server breaks (e.g. the Android NDK).

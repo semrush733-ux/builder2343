@@ -49,6 +49,16 @@ class RoyalPackage {
         features: [for (final f in (j['features'] as List? ?? const [])) '$f'],
       );
 
+  /// From the app API's package format (price as {value, label}).
+  factory RoyalPackage.fromApp(Map<String, dynamic> j) => RoyalPackage(
+        id: (j['id'] as num).toInt(),
+        name: '${j['name'] ?? ''}',
+        speed: (j['speed'] as num? ?? 0).toInt(),
+        priceLabel: j['price'] is Map ? '${(j['price'] as Map)['label'] ?? ''}' : '${j['price_label'] ?? ''}',
+        popular: j['popular'] == true,
+        features: [for (final f in (j['features'] as List? ?? const [])) '$f'],
+      );
+
   final int id;
   final String name;
   final int speed;
@@ -116,19 +126,33 @@ class RoyalApi {
 
   static const _timeout = Duration(seconds: 25);
 
-  Future<Map<String, dynamic>> _send(String path, {Map<String, dynamic>? body}) async {
-    final uri = config.api(path);
+  Future<Map<String, dynamic>> _send(String path, {Map<String, dynamic>? body}) =>
+      request(path, body: body, withApp: true);
+
+  /// Calls the website API. [token] signs the request in; [query] adds URL parameters.
+  Future<Map<String, dynamic>> request(
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? query,
+    String? token,
+    bool withApp = false,
+  }) async {
+    var uri = config.api(path);
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: {...uri.queryParameters, ...query});
+    }
+    final headers = <String, String>{'Accept': 'application/json'};
+    if (token != null) headers['X-Royal-Token'] = token;
     http.Response res;
     try {
-      res = body == null
-          ? await _http.get(uri, headers: {'Accept': 'application/json'}).timeout(_timeout)
-          : await _http
-              .post(
-                uri,
-                headers: {'Accept': 'application/json', 'Content-Type': 'application/json'},
-                body: jsonEncode({...body, 'app': config.appParam}),
-              )
-              .timeout(_timeout);
+      if (body == null) {
+        res = await _http.get(uri, headers: headers).timeout(_timeout);
+      } else {
+        headers['Content-Type'] = 'application/json';
+        res = await _http
+            .post(uri, headers: headers, body: jsonEncode(withApp ? {...body, 'app': config.appParam} : body))
+            .timeout(_timeout);
+      }
     } on SocketException {
       throw RoyalApiException('offline', 'No internet connection. Please check your network and try again.');
     } on TimeoutException {
@@ -136,7 +160,38 @@ class RoyalApi {
     } on http.ClientException {
       throw RoyalApiException('offline', 'Could not reach Royal Net. Please try again.');
     }
+    return _decode(res);
+  }
 
+  /// Sends a form with one file (multipart), e.g. a payment screenshot.
+  Future<Map<String, dynamic>> upload(
+    String path, {
+    required Map<String, String> fields,
+    required String fileField,
+    String? filePath,
+    required String token,
+  }) async {
+    final req = http.MultipartRequest('POST', config.api(path))
+      ..headers['Accept'] = 'application/json'
+      ..headers['X-Royal-Token'] = token
+      ..fields.addAll(fields);
+    if (filePath != null) {
+      req.files.add(await http.MultipartFile.fromPath(fileField, filePath));
+    }
+    http.Response res;
+    try {
+      res = await http.Response.fromStream(await _http.send(req).timeout(const Duration(seconds: 90)));
+    } on SocketException {
+      throw RoyalApiException('offline', 'No internet connection. Please check your network and try again.');
+    } on TimeoutException {
+      throw RoyalApiException('offline', 'The upload is taking too long. Please try again.');
+    } on http.ClientException {
+      throw RoyalApiException('offline', 'Could not reach Royal Net. Please try again.');
+    }
+    return _decode(res);
+  }
+
+  Map<String, dynamic> _decode(http.Response res) {
     Map<String, dynamic> data;
     try {
       data = Map<String, dynamic>.from(jsonDecode(utf8.decode(res.bodyBytes)) as Map);
@@ -151,7 +206,10 @@ class RoyalApi {
       raw.forEach((k, v) => errors['$k'] = '$v');
     }
     if (res.statusCode == 404 && data['code'] == 'rest_no_route') {
-      throw RoyalApiException('server', 'Please update the Royal Internet Manager plugin on the website (version 1.2 or newer).');
+      throw RoyalApiException('server', 'Please update the Royal Internet Manager plugin on the website (version 1.3 or newer).');
+    }
+    if (res.statusCode == 401) {
+      throw RoyalApiException('expired', '${data['message'] ?? 'Please log in again.'}');
     }
     throw RoyalApiException(
       '${data['code'] ?? 'error'}',

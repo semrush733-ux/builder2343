@@ -16,4 +16,6 @@ export 'src/screens/boot_screen.dart';
 export 'src/screens/login_screen.dart';
 export 'src/screens/signup_screen.dart';
 export 'src/screens/verify_screen.dart';
-export 'src/screens/portal_screen.dart';
+export 'src/app/home_router.dart';
+export 'src/app/session.dart';
+export 'src/app/json.dart';
