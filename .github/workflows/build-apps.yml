@@ -46,6 +46,32 @@ jobs:
           name: royal-net-${{ matrix.app }}-apk
           path: out/*.apk
 
+
+  release:
+    name: Publish APKs (public GitHub Release)
+    needs: android
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: royal-net-*-apk
+          merge-multiple: true
+          path: apks
+      - name: Publish release "royal-net-apps-latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: royal-net-apps-latest
+          target_commitish: ${{ github.sha }}
+          name: Royal Net apps (latest build)
+          body: |
+            Royal Net client app and Royal Net Admin app (build ${{ github.run_number }}).
+            Install: download the APK on the phone and allow "Install unknown apps" for your browser.
+          prerelease: true
+          make_latest: false
+          files: apks/*.apk
+
   ios:
     name: iOS build check (${{ matrix.app }}, unsigned)
     runs-on: macos-latest
