@@ -505,6 +505,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _BigTile(
                       order: 3,
                       icon: Icons.history_rounded,
+                      art: 'assets/tiles/catchup.png',
                       title: t('Catch Up'),
                       subtitle: t('Replay past TV'),
                       colors: const [Color(0xFF0F2E1C), Color(0xFF0A130D)],
@@ -686,9 +687,9 @@ class _BigTileState extends State<_BigTile> {
                       children: [
                         // The picture fills the box and rises into place once, when the screen opens.
                         Positioned.fill(
-                          bottom: 70,
+                          bottom: 62,
                           child: _ArtIn(order: widget.order, child: Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
                             child: Image.asset(widget.art!, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
                           )),
                         ),
