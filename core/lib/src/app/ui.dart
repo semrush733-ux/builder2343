@@ -268,7 +268,7 @@ class Section extends StatelessWidget {
             if (title != null) ...[
               Row(
                 children: [
-                  if (icon != null) ...[RIcon(icon, color: RoyalColors.gold, size: 20), const SizedBox(width: 8)],
+                  if (icon != null) ...[RIcon(icon!, color: RoyalColors.gold, size: 20), const SizedBox(width: 8)],
                   Expanded(
                     child: Text(title!,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16.5)),

@@ -115,7 +115,7 @@ class _RoyalButtonState extends State<RoyalButton> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (widget.icon != null) ...[
-                                  RIcon(widget.icon, color: fg, size: 22),
+                                  RIcon(widget.icon!, color: fg, size: 22),
                                   const SizedBox(width: 10),
                                 ],
                                 Text(
