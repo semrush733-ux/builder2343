@@ -1,19 +1,20 @@
 # Royal Net apps (client + admin)
 
-Two Flutter apps for Android and iPhone, both connected to the Royal Internet website:
+Two native Flutter apps for Android and iPhone. They have their own screens and code,
+and use the **same database** as the Royal Internet website through the plugin's app API.
 
-| App | Who uses it | After login it opens |
+| App | Who uses it | Screens |
 |---|---|---|
-| **Royal Net** (`client_app`) | Customers | Their account: package, bills, invoices, payments, speed test |
-| **Royal Net Admin** (`admin_app`) | You and your staff | The Royal Internet admin panel: dashboard, connections, payments, invoices, more |
+| **Royal Net** (`client_app`) | Customers | 3D login / sign up, Home (connection, billing cycle, amount due, router login, updates), Package (change request, pay months ahead), Bills (bill details, how to pay, send payment with screenshot), Profile (edit, password, help) |
+| **Royal Net Admin** (`admin_app`) | You and your staff | Dashboard (money, requests, payments to check, 6-month chart), Connections (search, filters, every action: activate, reject, suspend, resume, cancel, record payment, add charge, change package, updates, edit details, new password), Payments (screenshot, approve / reject), Bills (mark paid / unpaid, cancel), More (add customer, reports, packages, payment accounts, settings, make due bills) |
 
-Login, sign up and "check your email" are the apps' own 3D royal screens.
-Everything else is the website itself, so a change on the website shows in the apps right away.
+A change made in the app shows on the website at once, and the other way round.
 
 ## 1. Update the website first (required)
 
-Upload **royal-internet-manager-plugin-v1.2.0.zip** in *Plugins → Add New → Upload Plugin* (replace the current version).
-Version 1.2.0 adds the app connection at `/wp-json/royal-net/v1/`. Nothing else changes for the website.
+Upload **royal-internet-manager-plugin-v1.3.0.zip** in *Plugins → Add New → Upload Plugin* (replace the current version).
+Version 1.3.0 adds the app API at `/wp-json/royal-net/v1/` (login, `me/...` for customers, `admin/...` for staff).
+The website itself works as before.
 
 ## 2. Set your website address
 
@@ -53,11 +54,9 @@ For Google Play, make your own upload key first (Flutter docs: "Build and releas
 
 ## How it works
 
-- `core/` – shared code: brand colours, 3D widgets (animated backdrop, crown badge, gold wordmark, glass cards, 3D buttons, package cards), the website API client and all screens.
-- The app logs in through the website's API and keeps a private app token in the phone's secure storage (90 days, renewed on every use).
-- The token is turned into a one-time, 2-minute sign-in link that logs the in-app browser in. The password is never stored on the phone.
+- `core/` – shared code: brand colours, 3D widgets, the API client, and all screens (`lib/src/client`, `lib/src/admin`).
+- The apps log in through the website's API and keep a private app token in the phone's secure storage (90 days, renewed while used). The password is never stored on the phone.
+- Every screen loads its data from the API with that token (header `X-Royal-Token`). The API calls the plugin's own billing, payment and connection code, so the rules are the same as on the website.
 - Customers can only use the client app; admin accounts can only use the admin app.
-- Inside the apps the website hides the WordPress toolbar and sidebar. The admin app has its own bottom menu.
-- Logging out in the app (or from the website's Log out link) removes the token on the website too.
-- Payment screenshots: the upload button on the website opens the phone's gallery or camera.
-- Phone, WhatsApp, email and outside links open in their own apps.
+- Payment screenshots are taken from the gallery or camera and uploaded to the same private folder the website uses.
+- The speed test opens the website's speed test page inside the app.
