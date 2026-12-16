@@ -12,8 +12,8 @@ A change made in the app shows on the website at once, and the other way round.
 
 ## 1. Update the website first (required)
 
-Upload **royal-internet-manager-plugin-v1.3.0.zip** in *Plugins → Add New → Upload Plugin* (replace the current version).
-Version 1.3.0 adds the app API at `/wp-json/royal-net/v1/` (login, `me/...` for customers, `admin/...` for staff).
+Upload **royal-internet-manager-plugin-v1.4.0.zip** in *Plugins → Add New → Upload Plugin* (replace the current version).
+Version 1.4.0 has the app API, notifications, daily bill reminders and bill credit. It adds the app API at `/wp-json/royal-net/v1/` (login, `me/...` for customers, `admin/...` for staff).
 The website itself works as before.
 
 ## 2. Set your website address
@@ -51,6 +51,21 @@ APK: `client_app/build/app/outputs/flutter-apk/app-release.apk` (same for `admin
 
 The APK is signed with Flutter's test key, so you can install and share it directly.
 For Google Play, make your own upload key first (Flutter docs: "Build and release an Android app").
+
+## Notifications and reminders
+
+- Customers get notifications in the app (bell icon) and on the phone: new bills, payment confirmed / not confirmed, bills on credit, and messages from you.
+- Daily bill reminders start **5 days before the due date** (change it in Settings) and continue every day until the bill is paid; at most one a day. They can also be emailed.
+- Admin app: More → Send notification (all customers or one customer), More → Send today's bill reminders, and on a connection: Bill reminder / Notify.
+- Without Firebase the customer app checks for new notifications about every 15 minutes in the background (Android) and whenever it is opened. Firebase can be added later for instant delivery.
+
+## Bill credit
+
+An unpaid bill can be put **on credit** till a date (admin app: open the bill → Give credit; website: Bills → Give credit). The connection is not suspended for that bill until then, the customer is told, and reminders follow the credit date.
+
+## App signing
+
+APKs are signed with the Royal Net key from the GitHub secrets `ROYALNET_KEYSTORE_BASE64`, `ROYALNET_KEYSTORE_PASSWORD`, `ROYALNET_KEY_ALIAS`, `ROYALNET_KEY_PASSWORD`. Keep the key file safe: updates only install over the old app when they are signed with the same key.
 
 ## How it works
 
