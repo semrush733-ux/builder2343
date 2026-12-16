@@ -618,3 +618,93 @@ class ErrorBox extends StatelessWidget {
     );
   }
 }
+
+/// Light snow drifting down the screen. Purely decorative: it never takes focus or touches,
+/// and it repaints on its own layer so the rest of the screen is not redrawn with it.
+class SnowFall extends StatefulWidget {
+  const SnowFall({super.key, this.count = 70});
+  final int count;
+
+  @override
+  State<SnowFall> createState() => _SnowFallState();
+}
+
+class _Flake {
+  _Flake(math.Random r)
+      : x = r.nextDouble(),
+        y = r.nextDouble(),
+        size = 1.2 + r.nextDouble() * 2.8,
+        speed = 0.025 + r.nextDouble() * 0.05,
+        sway = 0.004 + r.nextDouble() * 0.012,
+        phase = r.nextDouble() * 6.28,
+        alpha = 0.3 + r.nextDouble() * 0.5;
+  final double x, size, speed, sway, phase, alpha;
+  double y;
+}
+
+class _SnowFallState extends State<SnowFall> with SingleTickerProviderStateMixin {
+  final _rnd = math.Random();
+  late final List<_Flake> _flakes = List.generate(widget.count, (_) => _Flake(_rnd));
+  late final Ticker _ticker = createTicker(_tick);
+  final _repaint = ValueNotifier<int>(0);
+  Duration _last = Duration.zero;
+  double _time = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
+  }
+
+  void _tick(Duration d) {
+    final dt = ((d - _last).inMicroseconds / 1e6).clamp(0.0, 0.05);
+    _last = d;
+    _time += dt;
+    for (final f in _flakes) {
+      f.y += f.speed * dt;
+      if (f.y > 1.03) f.y = -0.03;
+    }
+    _repaint.value++;
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _repaint.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _SnowPainter(_flakes, () => _time, _repaint), size: Size.infinite),
+      ),
+    );
+  }
+}
+
+class _SnowPainter extends CustomPainter {
+  _SnowPainter(this.flakes, this.time, Listenable repaint) : super(repaint: repaint);
+  final List<_Flake> flakes;
+  final double Function() time;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = time();
+    final p = Paint();
+    for (final f in flakes) {
+      final x = (f.x + math.sin(t * 0.6 + f.phase) * f.sway * 6) * size.width;
+      p.color = Color.fromRGBO(255, 255, 255, f.alpha);
+      if (f.size > 2.6) {
+        p.maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.2);
+      } else {
+        p.maskFilter = null;
+      }
+      canvas.drawCircle(Offset(x, f.y * size.height), f.size, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SnowPainter old) => false;
+}
