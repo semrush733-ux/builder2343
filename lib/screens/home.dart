@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../i18n.dart';
 import '../backend.dart';
@@ -279,8 +280,39 @@ class _HomeScreenState extends State<HomeScreen> {
     return parts.join('  ·  ');
   }
 
+  /// Back on the home screen asks before leaving, so one press of Back never closes the app by mistake.
+  Future<void> _confirmExit() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: C.panel,
+        title: Text(t('Exit Cloud Player?')),
+        content: Text(t('Do you want to close the app?'), style: const TextStyle(height: 1.4)),
+        actions: [
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(t('Stay'), style: const TextStyle(color: C.accent, fontWeight: FontWeight.w800)),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(t('Exit'))),
+        ],
+      ),
+    );
+    if (leave == true) SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: _homeBody(context),
+    );
+  }
+
+  Widget _homeBody(BuildContext context) {
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -437,9 +469,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       autofocus: true,
                       order: 0,
                       icon: Icons.live_tv_rounded,
+                      art: 'assets/tiles/live.jpg',
                       title: t('Live TV'),
                       subtitle: t('Channels and TV guide'),
-                      colors: const [Color(0xFF3A2C00), Color(0xFF16130A)],
+                      colors: const [Color(0xFF0B2A33), Color(0xFF070B0F)],
                       onTap: () => _open(XKind.live),
                     ),
                   ),
@@ -448,6 +481,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _BigTile(
                       order: 1,
                       icon: Icons.movie_rounded,
+                      art: 'assets/tiles/movies.png',
                       title: t('Movies'),
                       subtitle: t('Films on demand'),
                       colors: const [Color(0xFF0E2A3A), Color(0xFF0B1319)],
@@ -459,6 +493,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: _BigTile(
                       order: 2,
                       icon: Icons.video_library_rounded,
+                      art: 'assets/tiles/series.png',
                       title: t('Series'),
                       subtitle: t('Seasons and episodes'),
                       colors: const [Color(0xFF2A1238), Color(0xFF120B17)],
@@ -582,8 +617,11 @@ class _BigTile extends StatefulWidget {
     required this.onTap,
     this.autofocus = false,
     this.order = 0,
+    this.art,
   });
 
+  /// Picture that fills the box (assets/tiles/...); without one the box shows its icon.
+  final String? art;
   final int order;
   final IconData icon;
   final String title;
@@ -629,20 +667,82 @@ class _BigTileState extends State<_BigTile> {
               borderRadius: BorderRadius.circular(15),
               gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: widget.colors),
             ),
-            padding: const EdgeInsets.all(26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _FloatIcon(icon: widget.icon, order: widget.order),
-                const Spacer(),
-                Text(widget.title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text(widget.subtitle, style: const TextStyle(fontSize: 14, color: C.dim)),
-              ],
-            ),
+            padding: widget.art == null ? const EdgeInsets.all(26) : EdgeInsets.zero,
+            child: widget.art == null
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _FloatIcon(icon: widget.icon, order: widget.order),
+                      const Spacer(),
+                      Text(widget.title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(widget.subtitle, style: const TextStyle(fontSize: 14, color: C.dim)),
+                    ],
+                  )
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(15),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // The picture fills the box and rises into place once, when the screen opens.
+                        Positioned.fill(
+                          bottom: 70,
+                          child: _ArtIn(order: widget.order, child: Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
+                            child: Image.asset(widget.art!, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+                          )),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            padding: const EdgeInsets.fromLTRB(22, 26, 22, 16),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Color(0xE6000000)],
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(widget.title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 2),
+                                Text(widget.subtitle, style: const TextStyle(fontSize: 13.5, color: Color(0xFFB9C0CE))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fades a tile's picture in and lifts it a little, once.
+class _ArtIn extends StatelessWidget {
+  const _ArtIn({required this.order, required this.child});
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 650 + order * 160),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, c) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 26 * (1 - v)), child: Transform.scale(scale: 0.9 + 0.1 * v, child: c)),
+      ),
+      child: child,
     );
   }
 }
