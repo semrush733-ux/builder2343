@@ -50,6 +50,32 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
               Section(
+                title: 'WhatsApp alerts for new payments',
+                icon: RI.chat,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        StatusPill(st.b('wa_alert_ready') ? 'active' : 'pending', st.b('wa_alert_ready') ? 'Set up' : 'Not set up'),
+                        const Spacer(),
+                        TextButton(
+                          onPressed: () => runAction(context, () => session.post('admin/wa-alert-test')),
+                          child: const Text('Send test', style: TextStyle(color: RoyalColors.goldLight, fontWeight: FontWeight.w800)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      '1. Open callmebot.com (WhatsApp API page) and save their WhatsApp number in your phone.\n'
+                      '2. Send it: I allow callmebot to send me messages\n'
+                      '3. It replies with your API key. Put your number and the key below and save.',
+                      style: TextStyle(color: RoyalColors.muted, height: 1.45, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              Section(
                 child: ActionForm(
                   popOnDone: false,
                   onDone: (_) => session.clearOptions(),
@@ -75,6 +101,8 @@ class SettingsScreen extends StatelessWidget {
                     FieldSpec('fcm_sender_id', 'Firebase: Sender ID (project number)', kind: FieldKind.number, icon: RI.numbers, initial: v('fcm_sender_id')),
                     const FieldSpec('fcm_service_account', 'Firebase: service account key (paste JSON, empty = keep)', kind: FieldKind.multiline, icon: RI.lock),
                     FieldSpec('email_alerts', 'Email me about requests and payments', kind: FieldKind.toggle, initial: on('email_alerts')),
+                    FieldSpec('wa_alert_phone', 'WhatsApp alerts to my number', kind: FieldKind.phone, icon: RI.chat, initial: v('wa_alert_phone')),
+                    FieldSpec('wa_alert_apikey', st.b('wa_alert_ready') ? 'CallMeBot API key (saved, empty = keep)' : 'CallMeBot API key', icon: RI.key),
                     FieldSpec('verify_email', 'New customers must confirm their email', kind: FieldKind.toggle, initial: on('verify_email')),
                     FieldSpec('email_customers', 'Email customers about bills and payments', kind: FieldKind.toggle, initial: on('email_customers')),
                     FieldSpec('auto_suspend', 'Suspend automatically when the bill is unpaid', kind: FieldKind.toggle, initial: on('auto_suspend')),
