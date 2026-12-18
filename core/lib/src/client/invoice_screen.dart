@@ -87,7 +87,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               if (inv.s('note').isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(inv.s('note'), style: const TextStyle(color: RoyalColors.muted)),
+                  child: Text(inv.s('note'), style: const TextStyle(color: RoyalColors.goldLight, height: 1.4)),
                 ),
             ],
           ),
@@ -104,7 +104,7 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
               ],
             ),
           ),
-        if (payment != null && paid == null) _PaymentStatus(payment: payment),
+        if (payment != null && paid == null) _PaymentStatus(payment: payment, remaining: inv.o('remaining_after_payment')),
         if (inv.b('can_pay')) ...[
           if (accounts.isNotEmpty || d.texts('payment_info').isNotEmpty)
             Section(
@@ -149,9 +149,10 @@ class _InvoiceScreenState extends State<InvoiceScreen> {
 }
 
 class _PaymentStatus extends StatelessWidget {
-  const _PaymentStatus({required this.payment});
+  const _PaymentStatus({required this.payment, this.remaining});
 
   final Json payment;
+  final Json? remaining;
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +165,7 @@ class _PaymentStatus extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InfoRow('Amount', payment.money('amount')),
+          if (remaining != null && !rejected) InfoRow('Still to pay', remaining!.s('label'), strong: true),
           InfoRow('Paid on', payment.date('paid_on')),
           InfoRow('Paid to', payment.s('paid_to')),
           InfoRow('Reference', payment.s('reference')),
@@ -172,6 +174,14 @@ class _PaymentStatus extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(payment.s('admin_note'), style: const TextStyle(color: Color(0xFFFFC9A3))),
+            ),
+          if (remaining != null && !rejected)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'You paid part of this bill. When we confirm it, the remaining ${remaining!.s('label')} becomes a new bill so you can see what is left.',
+                style: const TextStyle(color: RoyalColors.goldLight, height: 1.4),
+              ),
             ),
           if (rejected)
             const Padding(

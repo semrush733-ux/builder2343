@@ -1,7 +1,7 @@
 name: royal_net_client
 description: "Royal Net – customer app"
 publish_to: none
-version: 1.7.0+8
+version: 1.8.0+9
 
 environment:
   sdk: ">=3.5.0 <4.0.0"
