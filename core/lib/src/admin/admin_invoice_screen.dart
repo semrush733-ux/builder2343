@@ -145,15 +145,9 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                   ),
                 if (payment != null) PaymentCard(session: widget.home.s, p: payment, onChanged: _done),
                 if (status == 'unpaid') ...[
-                  Row(
-                    children: [
-                      Expanded(child: RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: () => _markPaid(inv.amount('amount')))),
-                      if (inv.o('whatsapp') != null) ...[
-                        const SizedBox(width: 10),
-                        Tooltip(message: 'Bill reminder on WhatsApp', child: WhatsAppBillButton(invoice: inv)),
-                      ],
-                    ],
-                  ),
+                  WhatsAppBillButton(invoice: inv),
+                  const SizedBox(height: 10),
+                  RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: () => _markPaid(inv.amount('amount'))),
                   const SizedBox(height: 10),
                   if (inv.o('credit_until') == null)
                     RoyalButton(secondary: true, label: 'Give credit', icon: RI.handshake, onPressed: () => _credit(inv.dateValue('due_date')))

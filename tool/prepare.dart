@@ -34,6 +34,7 @@ Future<void> main(List<String> args) async {
   _patchDesugaring(dir);
   _patchSdk(dir);
   _addNotificationIcon(root, dir);
+  _addWhatsAppBridge(dir);
   _patchIos(dir, label);
 
   await _run('flutter', ['pub', 'get'], dir);
@@ -141,6 +142,93 @@ void _addNotificationIcon(String root, Directory dir) {
   colors.writeAsStringSync('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="royal_gold">#FBBF24</color>\n</resources>\n');
   stdout.writeln('Android: notification icon and Firebase defaults set.');
 }
+
+/// Native code that opens WhatsApp straight in the customer's chat with the
+/// bill picture and the message (channel "royal_net/whatsapp").
+void _addWhatsAppBridge(Directory dir) {
+  final kt = Directory('${dir.path}/android/app/src/main/kotlin')
+      .listSync(recursive: true)
+      .whereType<File>()
+      .firstWhere((f) => f.path.endsWith('MainActivity.kt'));
+  final pkg = RegExp(r'^package\s+([\w.]+)', multiLine: true).firstMatch(kt.readAsStringSync())!.group(1)!;
+  kt.writeAsStringSync(_mainActivity.replaceAll('__PKG__', pkg));
+  final xml = File('${dir.path}/android/app/src/main/res/xml/rn_file_paths.xml');
+  xml.parent.createSync(recursive: true);
+  xml.writeAsStringSync('<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="rn_cache" path="."/>\n</paths>\n');
+  final f = File('${dir.path}/android/app/src/main/AndroidManifest.xml');
+  var s = f.readAsStringSync();
+  if (!s.contains('.rn_files')) {
+    s = s.replaceFirst(
+      '</application>',
+      '    <provider android:name=".RnFileProvider" android:authorities="\${applicationId}.rn_files" android:exported="false" android:grantUriPermissions="true">\n'
+          '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/rn_file_paths"/>\n'
+          '        </provider>\n'
+          '    </application>',
+    );
+    const wa = '<package android:name="com.whatsapp"/>\n        <package android:name="com.whatsapp.w4b"/>';
+    s = s.contains('<queries>')
+        ? s.replaceFirst('<queries>', '<queries>\n        $wa')
+        : s.replaceFirst('</manifest>', '    <queries>\n        $wa\n    </queries>\n</manifest>');
+    f.writeAsStringSync(s);
+  }
+  final g = File('${dir.path}/android/app/build.gradle.kts');
+  if (g.existsSync() && !g.readAsStringSync().contains('androidx.core:core')) {
+    g.writeAsStringSync('${g.readAsStringSync()}\ndependencies {\n    implementation("androidx.core:core:1.13.1")\n}\n');
+  }
+  stdout.writeln('Android: WhatsApp bill sending ready.');
+}
+
+const _mainActivity = r'''
+package __PKG__
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+class RnFileProvider : FileProvider()
+
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "royal_net/whatsapp").setMethodCallHandler { call, result ->
+            if (call.method != "sendImage") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            val phone = call.argument<String>("phone") ?: ""
+            val path = call.argument<String>("path") ?: ""
+            val text = call.argument<String>("text") ?: ""
+            try {
+                val uri = FileProvider.getUriForFile(this, packageName + ".rn_files", File(path))
+                for (app in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "image/png"
+                        setPackage(app)
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                        if (phone.isNotEmpty()) putExtra("jid", phone + "@s.whatsapp.net")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    try {
+                        startActivity(intent)
+                        result.success(app)
+                        return@setMethodCallHandler
+                    } catch (e: ActivityNotFoundException) {
+                        // Try the next WhatsApp.
+                    }
+                }
+                result.success(null)
+            } catch (e: Exception) {
+                result.error("failed", e.message, null)
+            }
+        }
+    }
+}
+''';
 
 void _patchIos(Directory dir, String label) {
   final f = File('${dir.path}/ios/Runner/Info.plist');

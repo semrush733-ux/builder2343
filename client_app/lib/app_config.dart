@@ -7,5 +7,5 @@ const String siteUrl = 'https://rustic-lightgoldenrodyellow-swan-47.hostingersit
 const appConfig = RoyalConfig(
   kind: RoyalAppKind.client,
   siteUrl: siteUrl,
-  appVersion: '1.6.0',
+  appVersion: '1.7.0',
 );
