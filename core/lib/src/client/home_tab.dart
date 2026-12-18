@@ -151,7 +151,7 @@ class ConnectionCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 6),
-              Text('${conn.s('package_name')}  ·  ${conn.money('price')}/month',
+              Text(conn.s('package_name'),
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 14),
               Wrap(
@@ -448,7 +448,7 @@ class _PendingCard extends StatelessWidget {
           icon: RI.assignment,
           child: Column(
             children: [
-              InfoRow('Package', '${conn.n('speed')} Mbps · ${conn.money('price')}/month', strong: true),
+              InfoRow('Package', '${conn.n('speed')} Mbps · ${conn.s('package_name')}', strong: true),
               InfoRow('Area', conn.s('area')),
               InfoRow('Address', conn.s('address')),
               InfoRow('Requested', conn.s('requested_at')),

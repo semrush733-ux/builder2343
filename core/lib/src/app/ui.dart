@@ -1158,3 +1158,47 @@ String niceDate(String value) {
 }
 
 String today() => ymd(DateTime.now());
+
+/// A net company's logo (uploaded by the admin), or its initials.
+class CompanyLogo extends StatelessWidget {
+  const CompanyLogo(this.company, {super.key, this.size = 40});
+
+  final Json company;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = company.s('name');
+    final logo = company.s('logo');
+    final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final initials = words.isEmpty ? '?' : words.take(2).map((w) => w[0].toUpperCase()).join();
+    final fallback = Center(
+      child: Text(initials, style: TextStyle(color: RoyalColors.navy, fontWeight: FontWeight.w900, fontSize: size * 0.36)),
+    );
+    return Semantics(
+      label: name,
+      image: true,
+      child: Container(
+        width: size,
+        height: size,
+        padding: EdgeInsets.all(size * 0.1),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(size * 0.28),
+          border: Border.all(color: RoyalColors.gold.withValues(alpha: 0.6), width: 1.2),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: size * 0.2, offset: Offset(0, size * 0.08))],
+        ),
+        child: logo.isEmpty
+            ? fallback
+            : ClipRRect(
+                borderRadius: BorderRadius.circular(size * 0.18),
+                child: Image.network(
+                  logo,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stack) => fallback,
+                ),
+              ),
+      ),
+    );
+  }
+}

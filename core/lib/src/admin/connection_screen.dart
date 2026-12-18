@@ -44,7 +44,8 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
   }
 
   /// Opens a form for one action; [fields] are sent with action=[action].
-  Future<void> _form(String title, String action, List<FieldSpec> fields, {String? intro, String submit = 'Save'}) async {
+  Future<void> _form(String title, String action, List<FieldSpec> fields,
+      {String? intro, String submit = 'Save', Map<String, dynamic> extra = const {}}) async {
     final r = await showFormSheet<Json>(
       context,
       title: title,
@@ -52,10 +53,17 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
         intro: intro,
         fields: fields,
         submitLabel: submit,
-        onSubmit: (v) => s.post('admin/connections/${widget.id}/action', {'action': action, ...v}),
+        onSubmit: (v) => s.post('admin/connections/${widget.id}/action', {'action': action, ...extra, ...v}),
       ),
     );
     if (r != null) {
+      if (r.b('deleted')) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Customer deleted.')));
+          Navigator.of(context).pop(true);
+        }
+        return;
+      }
       _done();
       final creds = r.o('credentials');
       if (creds != null && mounted) await showCredentials(context, creds);
@@ -128,6 +136,20 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
     ];
     final months = [for (final m in (options?['topup_months'] as List? ?? const [1, 2, 3, 6, 12])) if (m is num) ('${m.toInt()}', '${m.toInt()} month${m == 1 ? '' : 's'}')];
     final areas = options?.texts('areas') ?? const <String>[];
+    final company = c.o('net_company');
+    final companies = [
+      ('', 'No company'),
+      for (final co in options?.list('net_companies') ?? const <Json>[]) (co.s('id'), co.s('name')),
+    ];
+    final keep = <String, dynamic>{
+      'area': c.s('area'),
+      'address': c.s('address'),
+      'admin_note': c.s('admin_note'),
+      'connection_id': login?.s('connection_id') ?? '',
+      'login_user': login?.s('username') ?? '',
+      'login_pass': login?.s('password') ?? '',
+    };
+    final priceValue = c.amount('price');
 
     return PageList(
       children: [
@@ -138,6 +160,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             children: [
               Row(
                 children: [
+                  if (company != null) ...[
+                    CompanyLogo(company, size: 46),
+                    const SizedBox(width: 12),
+                  ],
                   Expanded(
                     child: Text(u.s('name'), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
                   ),
@@ -149,6 +175,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
               const SizedBox(height: 12),
               Text('${c.n('speed')} Mbps · ${c.s('package_name')} · ${c.money('price')}/month',
                   style: const TextStyle(color: RoyalColors.goldLight, fontWeight: FontWeight.w800, fontSize: 15)),
+              if (company != null) ...[
+                const SizedBox(height: 4),
+                Text('Net company: ${company.s('name')}', style: const TextStyle(color: RoyalColors.muted, fontWeight: FontWeight.w600)),
+              ],
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -303,8 +333,28 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     FieldSpec('login_user', 'PPPoE username', icon: RI.person, initial: login?.s('username') ?? ''),
                     FieldSpec('login_pass', 'PPPoE password', icon: RI.key, initial: login?.s('password') ?? ''),
                     FieldSpec('admin_note', 'Staff note', kind: FieldKind.multiline, icon: RI.stickyNote2, initial: c.s('admin_note')),
+                    FieldSpec('price', 'Customer price (per month)', kind: FieldKind.number, icon: RI.payments, initial: priceValue > 0 ? '$priceValue' : ''),
+                    FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: company?.s('id') ?? ''),
                   ])),
+              _act(RI.payments, 'Price & company', RoyalColors.teal, () => _form(
+                    'Customer price & net company',
+                    'update',
+                    [
+                      FieldSpec('price', 'Monthly price for this customer', kind: FieldKind.number, icon: RI.payments,
+                          initial: priceValue > 0 ? '$priceValue' : '', help: 'New bills use this price.'),
+                      FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: company?.s('id') ?? ''),
+                    ],
+                    intro: companies.length <= 1 ? 'Add companies like Wateen or Zong with their logo in More → Net companies.' : null,
+                    extra: keep,
+                  )),
               _act(RI.lockReset, 'New password', RoyalColors.muted, () => _quick('reset_password', 'Make a new password?', yes: 'Make password')),
+              _act(RI.delete, 'Delete customer', RoyalColors.danger, () => _form(
+                    'Delete ${u.s('name')}?',
+                    'delete_customer',
+                    const [FieldSpec('confirm', 'Type DELETE to confirm', icon: RI.warning)],
+                    intro: 'This removes the customer, their connection, all their bills, payments and messages for good. It cannot be undone.',
+                    submit: 'Delete customer',
+                  )),
             ],
           ),
         ),

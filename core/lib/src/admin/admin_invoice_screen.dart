@@ -6,6 +6,7 @@ import '../app/ui.dart';
 import '../theme.dart';
 import '../widgets/royal_button.dart';
 import 'admin_home.dart';
+import 'bill_whatsapp.dart';
 import 'connection_screen.dart';
 import 'payments_tab.dart';
 import '../app/ricons.dart';
@@ -142,7 +143,15 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                   ),
                 if (payment != null) PaymentCard(session: widget.home.s, p: payment, onChanged: _done),
                 if (status == 'unpaid') ...[
-                  RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: _markPaid),
+                  Row(
+                    children: [
+                      Expanded(child: RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: _markPaid)),
+                      if (inv.o('whatsapp') != null) ...[
+                        const SizedBox(width: 10),
+                        Tooltip(message: 'Bill reminder on WhatsApp', child: WhatsAppBillButton(invoice: inv)),
+                      ],
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   if (inv.o('credit_until') == null)
                     RoyalButton(secondary: true, label: 'Give credit', icon: RI.handshake, onPressed: () => _credit(inv.dateValue('due_date')))

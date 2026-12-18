@@ -22,7 +22,7 @@ class PackageTab extends StatelessWidget {
     final yes = await confirmAsk(
       context,
       title: 'Change to ${pkg.n('speed')} Mbps?',
-      message: 'We will send your request to the Royal Net team. The new price (${pkg.money('price')}/month) starts from your next bill after we confirm.',
+      message: 'We will send your request to the Royal Net team. The new package starts from your next bill after we confirm.',
       yes: 'Send request',
     );
     if (!yes || !context.mounted) return;
@@ -92,7 +92,7 @@ class PackageTab extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('You asked to move to ${requested.n('speed')} Mbps (${requested.money('price')}/month). Our team will confirm it.',
+                Text('You asked to move to ${requested.n('speed')} Mbps (${requested.s('name')}). Our team will confirm it.',
                     style: const TextStyle(color: RoyalColors.ink, height: 1.4)),
                 const SizedBox(height: 12),
                 RoyalButton(secondary: true, label: 'Cancel my request', icon: RI.close, onPressed: () => _cancelRequest(context)),
@@ -135,8 +135,8 @@ class PackageTab extends StatelessWidget {
                   if (p.n('id') != conn.n('package_id'))
                     RoyalTile(
                       leading: IconDisc(p.n('speed') > conn.n('speed') ? RI.trendingUp : RI.trendingDown),
-                      title: '${p.n('speed')} Mbps · ${p.s('name')}',
-                      subtitle: '${p.money('price')}/month',
+                      title: '${p.n('speed')} Mbps',
+                      subtitle: p.s('name'),
                       trailing: p.b('popular') ? const StatusPill('due', 'Popular') : null,
                       onTap: () => _request(context, p),
                     ),

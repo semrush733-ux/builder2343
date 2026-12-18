@@ -164,8 +164,9 @@ class ConnectionTile extends StatelessWidget {
       if (c.s('area').isNotEmpty) c.s('area'),
     ];
     final balance = c.amount('balance');
+    final company = c.o('net_company');
     return RoyalTile(
-      leading: IconDisc(RI.person, color: StatusPill.colorOf(c.s('status'))),
+      leading: company != null ? CompanyLogo(company) : IconDisc(RI.person, color: StatusPill.colorOf(c.s('status'))),
       title: c.s('name'),
       subtitle: [
         parts.join(' · '),

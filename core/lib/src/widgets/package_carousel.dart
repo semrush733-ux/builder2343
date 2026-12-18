@@ -98,7 +98,7 @@ class _PackageCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: '${p.name}, ${p.speed} Mbps, ${p.priceLabel} per month',
+      label: '${p.name}, ${p.speed} Mbps',
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
@@ -169,9 +169,6 @@ class _PackageCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text('${p.priceLabel} / month',
-                  style: const TextStyle(color: RoyalColors.ink, fontWeight: FontWeight.w700, fontSize: 15)),
               const SizedBox(height: 8),
               for (final f in p.features.take(math.min(3, p.features.length)))
                 Padding(

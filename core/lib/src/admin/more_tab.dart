@@ -10,6 +10,7 @@ import 'add_customer_screen.dart';
 import 'admin_home.dart';
 import 'notify_screen.dart';
 import 'packages_screen.dart';
+import 'net_companies_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 
@@ -85,6 +86,13 @@ class MoreTab extends StatelessWidget {
                 title: 'Packages',
                 subtitle: 'Speeds and monthly prices',
                 onTap: () => _push(context, PackagesScreen(session: s)),
+              ),
+              MenuRow(
+                icon: RI.locationCity,
+                color: RoyalColors.sky,
+                title: 'Net companies',
+                subtitle: 'Wateen, Zong and others, with their logos',
+                onTap: () => _push(context, NetCompaniesScreen(session: s)),
               ),
               MenuRow(
                 icon: RI.accountBalanceWallet,
