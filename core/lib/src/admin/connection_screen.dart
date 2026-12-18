@@ -313,6 +313,21 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                       FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info),
                     ], submit: 'Suspend')),
               ],
+              if (status == 'cancelled' || status == 'rejected')
+                _act(RI.playCircle, 'Activate again', RoyalColors.success, () => _form(
+                      'Activate ${u.s('name')} again',
+                      'reactivate',
+                      [
+                        FieldSpec('date', 'Connection starts again on', kind: FieldKind.date, initial: today),
+                        FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: company?.s('id') ?? ''),
+                        FieldSpec('price', 'Customer price per month', kind: FieldKind.number, icon: RI.payments,
+                            initial: priceValue > 0 ? '$priceValue' : ''),
+                        const FieldSpec('whatsapp', 'Send the bill to the customer on WhatsApp', kind: FieldKind.toggle, initial: '1'),
+                      ],
+                      intro: 'The connection becomes active, a new monthly bill is made from this date, and the customer gets it in the app'
+                          ' and on WhatsApp.',
+                      submit: 'Activate',
+                    )),
               if (status == 'suspended')
                 _act(RI.playCircle, 'Resume', RoyalColors.success, () => _form('Resume connection', 'resume', [
                       FieldSpec('date', 'New cycle starts on', kind: FieldKind.date, initial: today),
