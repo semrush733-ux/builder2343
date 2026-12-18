@@ -9,12 +9,14 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="0dp">
 
         <LinearLayout
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:layout_width="match_parent"
             android:layout_height="34dp"
             android:gravity="center_vertical"
@@ -97,6 +99,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_marginTop="4dp"
+            android:background="#3A3F47"
             android:layout_weight="1" />
     </LinearLayout>
 

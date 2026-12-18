@@ -1145,9 +1145,21 @@ class MainActivity : Activity() {
         val p = GridLayout.LayoutParams(GridLayout.spec(row, rowSpan, 1f), GridLayout.spec(col, colSpan, 1f))
         p.width = 0
         p.height = 0
-        val m = dp(3)
-        p.setMargins(m, m, m, m)
+        // boxes touch, with a thin line between them (like the NVR's own screen)
+        p.setMargins(1, 1, 1, 1)
         return p
+    }
+
+    /** Labels (LIVE, D1, name) show for a few seconds, then fade away. */
+    private fun showLabels() {
+        for (t in camTiles) {
+            for (id in intArrayOf(R.id.badges, R.id.name)) {
+                val v = t.view.findViewById<View>(id) ?: continue
+                v.animate().cancel()
+                v.alpha = 1f
+                v.animate().alpha(0f).setStartDelay(4000).setDuration(800).start()
+            }
+        }
     }
 
     private fun buildGrid() {
@@ -1159,6 +1171,7 @@ class MainActivity : Activity() {
         } else {
             buildAuto()
         }
+        showLabels()
         val want = if (moveCam >= 0) moveCam else lastFocusCam
         (camTiles.firstOrNull { it.cam == want }?.view ?: camTiles.firstOrNull()?.view ?: gridView.getChildAt(0))?.requestFocus()
     }
@@ -2077,6 +2090,7 @@ class MainActivity : Activity() {
             return true
         }
         lastInputAt = System.currentTimeMillis()
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && current < 0 && visible) showLabels()
         // PTZ: hold an arrow to turn, release to stop
         if (ptzMode && current >= 0) {
             val dir = when (event.keyCode) {
