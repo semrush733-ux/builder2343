@@ -40,6 +40,7 @@ class AddCustomerScreen extends StatelessWidget {
               if (p.s('status') == 'active') ('${p.n('id')}', '${p.n('speed')} Mbps · ${p.s('name')} · ${p.money('price')}'),
           ];
           final areas = o.texts('areas');
+          final companies = [('', 'No company'), for (final c in o.list('net_companies')) (c.s('id'), c.s('name'))];
           return PageList(
             children: [
               Section(
@@ -51,6 +52,9 @@ class AddCustomerScreen extends StatelessWidget {
                     const FieldSpec('email', 'Email (optional)', kind: FieldKind.email, icon: RI.alternateEmail),
                     const FieldSpec('password', 'Password (optional)', icon: RI.lock),
                     FieldSpec('package_id', 'Package', kind: FieldKind.picker, icon: RI.speed, options: packages),
+                    FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: ''),
+                    const FieldSpec('price', 'Customer price per month (optional)', kind: FieldKind.number, icon: RI.payments,
+                        help: 'Empty: the package price is used.'),
                     const FieldSpec(
                       'status',
                       'Status',

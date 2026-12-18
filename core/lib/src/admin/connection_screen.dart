@@ -262,6 +262,9 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                       'activate',
                       [
                         FieldSpec('date', 'Installation date', kind: FieldKind.date, initial: today),
+                        FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: company?.s('id') ?? ''),
+                        FieldSpec('price', 'Customer price per month', kind: FieldKind.number, icon: RI.payments,
+                            initial: priceValue > 0 ? '$priceValue' : '', help: 'The bills use this price.'),
                         FieldSpec('connection_id', 'Connection ID', icon: RI.tag, initial: c.o('login')?.s('connection_id') ?? ''),
                         FieldSpec('login_user', 'PPPoE username', icon: RI.person, initial: c.o('login')?.s('username') ?? ''),
                         FieldSpec('login_pass', 'PPPoE password', icon: RI.key, initial: c.o('login')?.s('password') ?? ''),
@@ -302,7 +305,10 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                     ], submit: 'Create bill')),
                 _act(RI.swapVert, 'Change package', RoyalColors.blue, () => _form('Change package', 'change_package', [
                       FieldSpec('package_id', 'New package', kind: FieldKind.picker, icon: RI.speed, options: packages, initial: '${c.n('package_id')}'),
-                    ], intro: 'The new price applies from the next invoice.', submit: 'Change')),
+                      FieldSpec('net_company', 'Net company', kind: FieldKind.picker, icon: RI.locationCity, options: companies, initial: company?.s('id') ?? ''),
+                      const FieldSpec('price', 'Customer price per month (optional)', kind: FieldKind.number, icon: RI.payments,
+                          help: 'Empty: the new package\'s price is used.'),
+                    ], intro: 'The new price applies from the next invoice. It is saved in the company & price history.', submit: 'Change')),
                 _act(RI.pauseCircle, 'Suspend', const Color(0xFFFB923C), () => _form('Suspend connection', 'suspend', const [
                       FieldSpec('reason', 'Reason (the customer sees it)', kind: FieldKind.multiline, icon: RI.info),
                     ], submit: 'Suspend')),
@@ -370,6 +376,27 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
             ],
           ),
         ),
+        if (c.list('plan_history').isNotEmpty)
+          Section(
+            title: 'Company & price history',
+            icon: RI.history,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final h in c.list('plan_history'))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(width: 92, child: Text(h.s('date'), style: const TextStyle(color: RoyalColors.muted, fontSize: 13))),
+                        Expanded(child: Text(h.s('text'), style: const TextStyle(color: RoyalColors.ink, height: 1.35))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Section(
           title: 'Connection details',
           icon: RI.info,
