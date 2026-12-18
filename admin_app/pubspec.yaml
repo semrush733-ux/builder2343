@@ -1,7 +1,7 @@
 name: royal_net_admin
 description: "Royal Net Admin – manage connections, bills and payments"
 publish_to: none
-version: 1.9.0+10
+version: 1.9.1+11
 
 environment:
   sdk: ">=3.5.0 <4.0.0"

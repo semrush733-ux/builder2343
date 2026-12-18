@@ -67,9 +67,9 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      '1. Open callmebot.com (WhatsApp API page) and save their WhatsApp number in your phone.\n'
-                      '2. Send it: I allow callmebot to send me messages\n'
-                      '3. It replies with your API key. Put your number and the key below and save.',
+                      '1. Get an API key at textmebot.com and link your WhatsApp there.\n'
+                      '2. Choose TextMeBot below, put the number that should get the alerts and the API key, and save.\n'
+                      '3. Press "Send test".',
                       style: TextStyle(color: RoyalColors.muted, height: 1.45, fontSize: 13),
                     ),
                   ],
@@ -101,8 +101,10 @@ class SettingsScreen extends StatelessWidget {
                     FieldSpec('fcm_sender_id', 'Firebase: Sender ID (project number)', kind: FieldKind.number, icon: RI.numbers, initial: v('fcm_sender_id')),
                     const FieldSpec('fcm_service_account', 'Firebase: service account key (paste JSON, empty = keep)', kind: FieldKind.multiline, icon: RI.lock),
                     FieldSpec('email_alerts', 'Email me about requests and payments', kind: FieldKind.toggle, initial: on('email_alerts')),
+                    FieldSpec('wa_alert_provider', 'WhatsApp service', kind: FieldKind.picker, icon: RI.chat,
+                        options: const [('textmebot', 'TextMeBot'), ('callmebot', 'CallMeBot')], initial: v('wa_alert_provider').isEmpty ? 'textmebot' : v('wa_alert_provider')),
                     FieldSpec('wa_alert_phone', 'WhatsApp alerts to my number', kind: FieldKind.phone, icon: RI.chat, initial: v('wa_alert_phone')),
-                    FieldSpec('wa_alert_apikey', st.b('wa_alert_ready') ? 'CallMeBot API key (saved, empty = keep)' : 'CallMeBot API key', icon: RI.key),
+                    FieldSpec('wa_alert_apikey', st.b('wa_alert_ready') ? 'WhatsApp API key (saved, empty = keep)' : 'WhatsApp API key', icon: RI.key),
                     FieldSpec('verify_email', 'New customers must confirm their email', kind: FieldKind.toggle, initial: on('verify_email')),
                     FieldSpec('email_customers', 'Email customers about bills and payments', kind: FieldKind.toggle, initial: on('email_customers')),
                     FieldSpec('auto_suspend', 'Suspend automatically when the bill is unpaid', kind: FieldKind.toggle, initial: on('auto_suspend')),
