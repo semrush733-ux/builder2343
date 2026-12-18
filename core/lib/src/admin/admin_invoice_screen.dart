@@ -31,7 +31,7 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
     _loader.currentState?.reload();
   }
 
-  Future<void> _markPaid() async {
+  Future<void> _markPaid(int total) async {
     final options = await widget.home.s.adminOptions();
     if (!mounted) return;
     final received = [for (final r in options.list('received')) (r.s('value'), r.s('label'))];
@@ -39,11 +39,13 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
       context,
       title: 'Record payment',
       builder: (ctx) => ActionForm(
+        intro: 'Customer paid less? Enter what you received. The rest becomes a new pending bill automatically.',
         fields: [
+          FieldSpec('amount', 'Amount received', kind: FieldKind.number, icon: RI.payments, initial: '$total'),
           FieldSpec('received', 'Received in', kind: FieldKind.picker, icon: RI.accountBalanceWallet, options: received, initial: 'cash'),
           const FieldSpec('ref', 'Reference (optional)', icon: RI.tag),
         ],
-        submitLabel: 'Mark paid',
+        submitLabel: 'Save payment',
         onSubmit: (v) => widget.home.s.post('admin/invoices/${widget.id}/action', {'action': 'mark_paid', ...v}),
       ),
     );
@@ -145,7 +147,7 @@ class _AdminInvoiceScreenState extends State<AdminInvoiceScreen> {
                 if (status == 'unpaid') ...[
                   Row(
                     children: [
-                      Expanded(child: RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: _markPaid)),
+                      Expanded(child: RoyalButton(label: 'Mark paid', icon: RI.checkCircle, onPressed: () => _markPaid(inv.amount('amount')))),
                       if (inv.o('whatsapp') != null) ...[
                         const SizedBox(width: 10),
                         Tooltip(message: 'Bill reminder on WhatsApp', child: WhatsAppBillButton(invoice: inv)),

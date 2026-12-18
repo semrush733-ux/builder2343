@@ -57,6 +57,12 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
       ),
     );
     if (r != null) {
+      final made = r.n('invoice_id');
+      if (made > 0 && mounted) {
+        _done();
+        await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => AdminInvoiceScreen(home: widget.home, id: made)));
+        return;
+      }
       if (r.b('deleted')) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Customer deleted.')));
@@ -283,9 +289,15 @@ class _ConnectionScreenState extends State<ConnectionScreen> {
                       submit: 'Record payment',
                     )),
               if (status == 'active') ...[
-                _act(RI.addCard, 'Add charge', RoyalColors.gold, () => _form('Add a charge', 'add_charge', const [
-                      FieldSpec('label', 'Description', icon: RI.description, help: 'e.g. Router, shifting'),
+                _act(RI.addCard, 'Manual bill', RoyalColors.gold, () => _form('Manual bill', 'add_charge', const [
+                      FieldSpec('label', 'Item', icon: RI.description, help: 'e.g. Router, ONU, wire, shifting'),
                       FieldSpec('amount', 'Amount', kind: FieldKind.number, icon: RI.payments),
+                      FieldSpec('label2', 'Item 2 (optional)', icon: RI.description),
+                      FieldSpec('amount2', 'Amount 2', kind: FieldKind.number, icon: RI.payments),
+                      FieldSpec('label3', 'Item 3 (optional)', icon: RI.description),
+                      FieldSpec('amount3', 'Amount 3', kind: FieldKind.number, icon: RI.payments),
+                      FieldSpec('note', 'Note for the customer (optional)', kind: FieldKind.multiline, icon: RI.message),
+                      FieldSpec('notify', 'Send the bill to the customer\'s app', kind: FieldKind.toggle, initial: '1'),
                       FieldSpec('due_date', 'Due date (optional)', kind: FieldKind.date),
                     ], submit: 'Create bill')),
                 _act(RI.swapVert, 'Change package', RoyalColors.blue, () => _form('Change package', 'change_package', [

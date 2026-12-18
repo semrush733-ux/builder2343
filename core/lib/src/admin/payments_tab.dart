@@ -120,14 +120,19 @@ class PaymentCard extends StatelessWidget {
   final VoidCallback? onOpenConnection;
 
   Future<void> _approve(BuildContext context) async {
-    final ok = await confirmAsk(
+    final r = await showFormSheet<Json>(
       context,
-      title: 'Approve ${p.money('amount')}?',
-      message: 'The bill becomes Paid and the customer gets an email.',
-      yes: 'Approve',
+      title: 'Approve payment',
+      builder: (ctx) => ActionForm(
+        intro: 'Check the screenshot. If the customer paid less than the bill, enter what you received: the rest becomes a new pending bill.',
+        fields: [
+          FieldSpec('amount', 'Amount received', kind: FieldKind.number, icon: RI.payments, initial: '${p.amount('amount')}'),
+        ],
+        submitLabel: 'Approve',
+        submitIcon: RI.check,
+        onSubmit: (v) => session.post('admin/payments/${p.n('id')}/approve', v),
+      ),
     );
-    if (!ok || !context.mounted) return;
-    final r = await runAction(context, () => session.post('admin/payments/${p.n('id')}/approve'));
     if (r != null) onChanged();
   }
 
