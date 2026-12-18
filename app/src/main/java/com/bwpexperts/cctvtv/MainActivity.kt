@@ -80,7 +80,10 @@ class MainActivity : Activity() {
     private val ptzExec = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     /** Frozen-stream watchdog: player -> (last time, when it last changed, how to restart it). */
-    private class Watch(var lastTime: Long, var changedAt: Long, val restart: () -> Unit)
+    private class Watch(var lastTime: Long, var changedAt: Long, val restart: () -> Unit) {
+        var video: View? = null     // box to check for a broken grey picture
+        var greyCount = 0
+    }
     private val watches = HashMap<MediaPlayer, Watch>()
     private var current = -1          // camera full screen, -1 = grid
     private var lastFocusCam = -1
@@ -925,9 +928,62 @@ class MainActivity : Activity() {
                     w.changedAt = now
                     w.lastTime = -1
                     try { w.restart() } catch (_: Exception) {}
+                    continue
+                }
+                // broken grey picture for 2 checks in a row (20 s): reconnect this camera
+                val v = w.video
+                if (v != null && visible) {
+                    if (looksBrokenGrey(v)) {
+                        w.greyCount++
+                        if (w.greyCount >= 2) {
+                            w.greyCount = 0
+                            w.changedAt = now
+                            w.lastTime = -1
+                            try { w.restart() } catch (_: Exception) {}
+                        }
+                    } else w.greyCount = 0
                 }
             }
             handler.postDelayed(this, 10000)
+        }
+    }
+
+    private fun findTexture(v: View): android.view.TextureView? {
+        if (v is android.view.TextureView) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findTexture(v.getChildAt(i))?.let { return it }
+        return null
+    }
+
+    /**
+     * A broken stream shows an almost flat light-grey picture with a few dots.
+     * Checks a tiny copy of the box: very little detail, grey, no colour.
+     */
+    private fun looksBrokenGrey(box: View): Boolean {
+        val tv = findTexture(box) ?: return false
+        if (!tv.isAvailable) return false
+        val bmp = try { tv.getBitmap(48, 27) } catch (_: Exception) { null } ?: return false
+        try {
+            val px = IntArray(48 * 27)
+            bmp.getPixels(px, 0, 48, 0, 0, 48, 27)
+            var sum = 0.0
+            var sum2 = 0.0
+            var chroma = 0.0
+            for (c in px) {
+                val r = (c shr 16) and 255
+                val g = (c shr 8) and 255
+                val b = c and 255
+                val y = 0.299 * r + 0.587 * g + 0.114 * b
+                sum += y
+                sum2 += y * y
+                chroma += maxOf(r, g, b) - minOf(r, g, b)
+            }
+            val n = px.size
+            val mean = sum / n
+            val sd = Math.sqrt(maxOf(0.0, sum2 / n - mean * mean))
+            val col = chroma / n
+            return mean in 110.0..235.0 && sd < 14.0 && col < 12.0
+        } finally {
+            bmp.recycle()
         }
     }
 
@@ -1387,6 +1443,11 @@ class MainActivity : Activity() {
         }
         items.add("Snapshot" to { snapshot(cam) })
         items.add("Recordings" to { openPlayback(cam, -1L) })
+        items.add((if (cam in profile.hdCams) "Stream: HD (main) ✓ · switch to light" else "Stream: light · switch to HD (fixes grey picture)") to {
+            if (cam in profile.hdCams) profile.hdCams.remove(cam) else profile.hdCams.add(cam)
+            Store.updateActive(this, profile)
+            rebuild()
+        })
         items.add("Camera picture & light" to { showCameraSettings(cam) })
         items.add("Rename" to { rename(cam) })
         items.add("Hide" to { hideCam(cam) })
@@ -1767,6 +1828,9 @@ class MainActivity : Activity() {
         media.addOption(":clock-synchro=0")
         media.addOption(":rtsp-tcp")
         if (!audio) media.addOption(":no-audio")
+        // never show broken frames (grey with dots): keep the last good picture until a full one arrives
+        media.addOption(":no-avcodec-corrupted")
+        media.addOption(":avcodec-skip-idct=0")
         mp.media = media
         media.release()
         mp.play()
@@ -1805,7 +1869,7 @@ class MainActivity : Activity() {
             val status = t.view.findViewById<TextView>(R.id.statusLabel)
             // some cameras have the 2nd (sub) stream off or in a codec the TV can't play:
             // then use the main stream for that camera
-            var useSub = t.sub && !app.hdGrid && t.cam !in subFailed
+            var useSub = t.sub && !app.hdGrid && t.cam !in subFailed && t.cam !in profile.hdCams
             applyEnhance(t.video, app.enhance)
             mp.setEventListener { ev ->
                 when (ev.type) {
@@ -1833,7 +1897,7 @@ class MainActivity : Activity() {
             gridPlayers.add(mp)
             watches[mp] = Watch(-1, System.currentTimeMillis()) {
                 play(mp, profile.liveUrl(t.cam, sub = useSub), audio = false, hd = !useSub)
-            }
+            }.also { it.video = t.video }
         }
     }
 

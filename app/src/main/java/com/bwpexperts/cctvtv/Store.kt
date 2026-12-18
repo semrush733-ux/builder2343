@@ -21,7 +21,8 @@ data class NvrProfile(
     var channels: MutableList<Int>,
     var camIps: MutableList<String> = mutableListOf(),  // camera IPs (for day/night + light control)
     var camPass: String = "",                            // camera password if different from the NVR
-    var noAlert: MutableList<Int> = mutableListOf()      // cameras that never send alerts
+    var noAlert: MutableList<Int> = mutableListOf(),     // cameras that never send alerts
+    var hdCams: MutableList<Int> = mutableListOf()       // cameras that always use the HD (main) stream
 ) {
     fun camIp(i: Int): String = camIps.getOrNull(i) ?: ""
 
@@ -60,6 +61,7 @@ data class NvrProfile(
         .put("names", JSONArray(names)).put("channels", JSONArray(channels))
         .put("camIps", JSONArray(camIps)).put("camPass", camPass)
         .put("noAlert", JSONArray(noAlert))
+        .put("hdCams", JSONArray(hdCams))
 
     companion object {
         val DEFAULT_NAMES = listOf("Camera 03", "Cam 1", "Camera 01", "Camera 02", "Camera 01", "Camera 01", "Camera 01")
@@ -69,6 +71,7 @@ data class NvrProfile(
             val c = o.optJSONArray("channels") ?: JSONArray()
             val ci = o.optJSONArray("camIps") ?: JSONArray()
             val na = o.optJSONArray("noAlert") ?: JSONArray()
+            val hc = o.optJSONArray("hdCams") ?: JSONArray()
             val p = NvrProfile(
                 id = o.optString("id", "p" + System.currentTimeMillis()),
                 label = o.optString("label", "NVR"),
@@ -81,7 +84,8 @@ data class NvrProfile(
                 channels = (0 until c.length()).map { c.optInt(it) }.toMutableList(),
                 camIps = (0 until ci.length()).map { ci.optString(it) }.toMutableList(),
                 camPass = o.optString("camPass", ""),
-                noAlert = (0 until na.length()).map { na.optInt(it) }.toMutableList()
+                noAlert = (0 until na.length()).map { na.optInt(it) }.toMutableList(),
+                hdCams = (0 until hc.length()).map { hc.optInt(it) }.toMutableList()
             )
             p.normalize()
             return p
