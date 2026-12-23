@@ -161,3 +161,4 @@ jobs:
           gh release edit play-latest --title "$TITLE" --notes-file out/notes.md
           [ -n "$FILES" ] && gh release upload play-latest $FILES --clobber || true
 # demo button build
+# keep playing in full screen

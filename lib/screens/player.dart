@@ -83,7 +83,14 @@ class PlayerScreen extends StatefulWidget {
     required this.entries,
     required this.index,
     required this.live,
+    this.adopt,
+    this.adoptUrl,
   });
+
+  /// An engine that is already playing this channel in the preview box: full screen carries on
+  /// with it instead of loading the stream again.
+  final PlaybackEngine? adopt;
+  final String? adoptUrl;
 
   final Source api;
   final List<PlayEntry> entries;
@@ -104,6 +111,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   // A fresh engine is created for every stream that is opened and the old one is closed first:
   // an IPTV account usually allows a single connection, and a clean start is the most reliable.
   PlaybackEngine? _engine;
+  PlaybackEngine? _adopt;
   // "exo" or "mpv" for this screen: starts with the customer's choice and switches once
   // to the other engine by itself when a stream will not play.
   String _engineName = 'mpv';
@@ -187,6 +195,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     super.initState();
     Future<void>.microtask(() => snowVisible.value = false);
     _index = widget.index < 0 || widget.index >= widget.entries.length ? 0 : widget.index;
+    _adopt = widget.adopt;
     _resetEngine();
     WidgetsBinding.instance.addObserver(this);
     _keepScreenOn(true);
@@ -214,6 +223,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       engine = MpvEngine(live: widget.live, direct: _direct);
     }
     _engine = engine;
+    _listen(engine);
+    return engine;
+  }
+
+  /// Listens to an engine (a new one, or the one taken over from the preview).
+  void _listen(PlaybackEngine engine) {
     _subs.add(engine.position.listen(_onPosition));
     _subs.add(engine.duration.listen((d) {
       if (_accepting) _duration = d;
@@ -234,7 +249,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       // ExoPlayer stops on an error (mpv carries on and reports hiccups): try again at once.
       if (m.error && engine is ExoEngine && _accepting && identical(engine, _engine)) _failed();
     }));
-    return engine;
   }
 
   /// Closes the engine (and with it the connection to the server). Waits for a
@@ -352,6 +366,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       });
     }
     _wantStart = start;
+    final adopt = _adopt;
+    _adopt = null;
+    if (adopt != null && widget.adoptUrl == url && _fails == 0 && !(adopt.name == 'mpv' && Store.videoMode == 'direct')) {
+      // The preview is already playing this stream: keep it, only the picture box grows.
+      log('open index=$_index adopt engine=${adopt.name}');
+      _engineName = adopt.name == 'exo' ? 'exo' : 'mpv';
+      _engine = adopt;
+      _listen(adopt);
+      setState(() {});
+      _openedAt = DateTime.now();
+      _lastProgress = DateTime.now();
+      _userPaused = false;
+      _accepting = true;
+      return;
+    }
+    if (adopt != null) adopt.dispose().catchError((Object _) {});
     log('open index=$_index format=$format try=$_fails engine=$_engineName');
     try {
       // The old engine is closed completely before the new one starts: most accounts allow a

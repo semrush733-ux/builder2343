@@ -91,6 +91,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   // Live: the small preview on the right. OK on a channel starts it here,
   // OK on the same channel again goes full screen (like the big IPTV apps).
   PlaybackEngine? _pv;
+  String _pvUrl = ''; // the address the preview engine is playing now
   XItem? _pvItem;
   bool _pvBuffering = false;
   bool _pvOpening = false; // full screen is opening: the preview box shows a spinner meanwhile
@@ -185,9 +186,11 @@ class _BrowseScreenState extends State<BrowseScreen> {
       // Live channels have a second stream format; the preview tries it once.
       if (!m.error || request != _pvRequest || _pvFallbackTried || urls.length < 2) return;
       _pvFallbackTried = true;
+      _pvUrl = urls[1];
       engine.open(urls[1], Duration.zero).catchError((Object _) {});
     }));
     log('preview open engine=${engine.name}');
+    _pvUrl = urls.first;
     await engine.open(urls.first, Duration.zero).catchError((Object _) {});
   }
 
@@ -238,12 +241,37 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   Future<void> _playFull(List<XItem> items, int index) async {
     Store.addRecent(items[index]);
-    setState(() => _pvOpening = true);
-    // The preview engine is closed with a time limit, so a stuck one never holds the screen.
-    await _stopPreview().timeout(const Duration(seconds: 3), onTimeout: () {});
+    // The channel is already playing in the preview: hand the running engine to full screen, so
+    // it carries on without loading again. Otherwise the preview is closed first.
+    PlaybackEngine? carry;
+    if (_pv != null && _pvItem?.id == items[index].id && _pvUrl.isNotEmpty) {
+      carry = _pv;
+    }
+    final carryUrl = _pvUrl;
+    if (carry != null) {
+      _pvRequest++;
+      for (final s in _pvSubs) {
+        s.cancel();
+      }
+      _pvSubs.clear();
+      _pv = null;
+      _pvItem = null;
+      _pvBuffering = false;
+    } else {
+      setState(() => _pvOpening = true);
+      // The preview engine is closed with a time limit, so a stuck one never holds the screen.
+      await _stopPreview().timeout(const Duration(seconds: 3), onTimeout: () {});
+    }
     if (!mounted) return;
+    log('full screen from preview carry=${carry != null}');
     final route = Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PlayerScreen(api: widget.api, entries: _entriesFor(items), index: index, live: true)));
+        builder: (_) => PlayerScreen(
+            api: widget.api,
+            entries: _entriesFor(items),
+            index: index,
+            live: true,
+            adopt: carry,
+            adoptUrl: carry == null ? null : carryUrl)));
     // The full-screen player shows its own circle from its first frame.
     Future<void>.delayed(const Duration(milliseconds: 400), () {
       if (mounted) setState(() => _pvOpening = false);
