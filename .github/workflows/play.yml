@@ -1,0 +1,158 @@
+name: Google Play (AAB)
+
+# Builds the Android App Bundle (.aab) for Google Play, signed with your upload key (the same
+# secrets as the APK). Package name for Play: com.cloudplayer.tv (its own app in Play Console).
+# The Play build leaves out what Play does not allow or would question: the app downloading its
+# own updates (Play updates it), the built-in VPN (and its WireGuard native code) and the
+# location / Wi-Fi permissions. Result: release "play-latest" with the .aab and store pictures.
+# Started by hand (Actions -> Google Play (AAB) -> Run workflow).
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: play-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  aab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      APP_ID: com.cloudplayer.tv
+      APP_NAME: Cloud Player
+      APK_NAME: CloudPlayer
+      HAS_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create the Android project
+        run: |
+          flutter --version
+          flutter create --no-pub --platforms=android --org com.b1g --project-name b1gtv "$RUNNER_TEMP/scaffold"
+          cp -r "$RUNNER_TEMP/scaffold/android" android
+          cp -r android_overlay/. android/
+          if [ -f android/app/build.gradle.kts ]; then
+            cat android_extra/app-build-extra.gradle.kts >> android/app/build.gradle.kts
+          else
+            cat android_extra/app-build-extra.gradle >> android/app/build.gradle
+          fi
+          mkdir -p out
+
+      - name: Play version of the manifest (no self-update, no VPN, no location)
+        run: |
+          python3 - <<'PY'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          if 'xmlns:tools' not in s:
+              s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android"',
+                            '<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"', 1)
+          for perm in ('REQUEST_INSTALL_PACKAGES', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'CHANGE_WIFI_STATE'):
+              old = '<uses-permission android:name="android.permission.%s" />' % perm
+              assert old in s, perm
+              s = s.replace(old, '<uses-permission android:name="android.permission.%s" tools:node="remove" />' % perm, 1)
+          s = s.replace('</application>',
+                        '    <service android:name="com.wireguard.android.backend.GoBackend$VpnService" tools:node="remove" />\n    </application>', 1)
+          open(p, 'w').write(s)
+          PY
+          grep -n "tools:node" android/app/src/main/AndroidManifest.xml
+          if [ -f android/app/build.gradle.kts ]; then
+            printf '\n// ---- Google Play: no VPN, so no WireGuard native code ----\nandroid {\n    packaging {\n        jniLibs {\n            excludes += setOf("**/libwg-go.so", "**/libwg-quick.so", "**/libwg.so")\n        }\n    }\n}\n' >> android/app/build.gradle.kts
+          else
+            printf "\n// ---- Google Play: no VPN, so no WireGuard native code ----\nandroid { packagingOptions { jniLibs { excludes += ['**/libwg-go.so', '**/libwg-quick.so', '**/libwg.so'] } } }\n" >> android/app/build.gradle
+          fi
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build the app bundle
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          set -o pipefail
+          CODE=$((1000 + ${{ github.run_number }}))
+          echo "CODE=$CODE" >> "$GITHUB_ENV"
+          SERVER="$(tr -d ' \r\n' < config/server.txt 2>/dev/null || true)"
+          flutter build appbundle --release \
+            --build-name "1.0.$CODE" --build-number "$CODE" \
+            --dart-define=B1G_PLAY=true \
+            --dart-define=B1G_SERVER="$SERVER" --dart-define=B1G_TMDB_KEY="$TMDB_API_KEY" \
+            2>&1 | tee out/build.log
+          cp build/app/outputs/bundle/release/app-release.aab "out/$APK_NAME-play.aab"
+
+      - name: Check the bundle for Play (16 KB pages, permissions)
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/aab" && mkdir -p "$RUNNER_TEMP/aab"
+          unzip -q "out/$APK_NAME-play.aab" 'base/lib/*' 'base/manifest/AndroidManifest.xml' -d "$RUNNER_TEMP/aab"
+          bad=""
+          for f in "$RUNNER_TEMP"/aab/base/lib/arm64-v8a/*.so "$RUNNER_TEMP"/aab/base/lib/x86_64/*.so; do
+            [ -f "$f" ] || continue
+            for a in $(readelf -lW "$f" | awk '$1=="LOAD"{print $NF}'); do
+              [ $((a)) -ge 16384 ] || bad="$bad $(basename "$(dirname "$f")")/$(basename "$f")($a)"
+            done
+          done
+          python3 tools/aab_manifest.py "$RUNNER_TEMP/aab/base/manifest/AndroidManifest.xml" > out/manifest.txt
+          grep -E "package=|uses-sdk|uses-permission" out/manifest.txt | sed 's/^ *//' > out/permissions.txt
+          cat out/permissions.txt
+          if [ -n "$bad" ]; then echo "::error::Not built for 16 KB memory pages:$bad"; exit 1; fi
+          if grep -qE "REQUEST_INSTALL_PACKAGES|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|BIND_VPN_SERVICE" out/manifest.txt; then
+            echo "::error::The Play bundle still asks for a permission it must not have"; exit 1
+          fi
+
+      - name: Sign with your key
+        if: env.HAS_SIGNING == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          zip -q -d "out/$APK_NAME-play.aab" 'META-INF/MANIFEST.MF' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' || true
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$RUNNER_TEMP/release.jks" \
+            -storepass:env KEYSTORE_PASSWORD -keypass:env KEY_PASSWORD "out/$APK_NAME-play.aab" "$KEY_ALIAS"
+          jarsigner -verify "out/$APK_NAME-play.aab" | head -2 || true
+          keytool -list -v -keystore "$RUNNER_TEMP/release.jks" -storepass:env KEYSTORE_PASSWORD -alias "$KEY_ALIAS" | grep -E "SHA256:" | head -1 > out/upload-key-sha256.txt || true
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Store pictures
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 tools/play_pictures.py out/play-store-pictures
+          (cd out && zip -qr play-store-pictures.zip play-store-pictures)
+
+      - name: Publish to the "play-latest" release
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILES=""
+          [ -f "out/$APK_NAME-play.aab" ] && FILES="out/$APK_NAME-play.aab out/play-store-pictures.zip"
+          TITLE="$APP_NAME Google Play - version 1.0.${CODE:-?}"
+          [ -z "$FILES" ] && TITLE="$TITLE FAILED"
+          {
+            echo "Android App Bundle for Google Play."
+            echo ""
+            echo "- Package: $APP_ID"
+            echo "- Version code: ${CODE:-?}"
+            echo "- Signed with your upload key: $HAS_SIGNING"
+            [ -s out/upload-key-sha256.txt ] && echo "- Upload key $(sed 's/^ *//' out/upload-key-sha256.txt)"
+            if [ -z "$FILES" ]; then echo ""; echo '```'; tail -60 out/build.log 2>/dev/null | cut -c1-300; echo '```'; fi
+          } > out/notes.md
+          gh release view play-latest >/dev/null 2>&1 || gh release create play-latest --title "$TITLE" --notes-file out/notes.md --prerelease
+          gh release edit play-latest --title "$TITLE" --notes-file out/notes.md
+          [ -n "$FILES" ] && gh release upload play-latest $FILES --clobber || true

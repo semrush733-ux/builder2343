@@ -469,7 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       autofocus: true,
                       order: 0,
                       icon: Icons.live_tv_rounded,
-                      art: 'assets/tiles/live.jpg',
+                      art: 'assets/tiles/live.png',
                       title: t('Live TV'),
                       subtitle: t('Channels and TV guide'),
                       colors: const [Color(0xFF0B2A33), Color(0xFF070B0F)],

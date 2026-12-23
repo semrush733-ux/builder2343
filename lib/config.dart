@@ -26,3 +26,7 @@ const bool kNoAutoDirect = bool.fromEnvironment('B1G_NO_AUTO_DIRECT');
 const String kTmdbKey = String.fromEnvironment('B1G_TMDB_KEY');
 const String kTmdbBase = String.fromEnvironment('B1G_TMDB_BASE', defaultValue: 'https://api.themoviedb.org/3');
 const String kTmdbImages = String.fromEnvironment('B1G_TMDB_IMAGES', defaultValue: 'https://image.tmdb.org/t/p');
+
+/// The Google Play build: Play updates the app itself, and it leaves out the built-in VPN and the
+/// Wi-Fi scan (location). Set by the "Google Play (AAB)" workflow.
+const bool kPlay = bool.fromEnvironment('B1G_PLAY');

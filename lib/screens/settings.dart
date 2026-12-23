@@ -133,7 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                   const SizedBox(height: 22),
-                  for (final s in _Section.values)
+                  for (final s in _Section.values.where((s) => !(kPlay && s == _Section.vpn)))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: TvFocus(
@@ -814,7 +814,7 @@ class _NetworkPanelState extends State<_NetworkPanel> with WidgetsBindingObserve
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _refresh(scan: true);
+    _refresh(scan: !kPlay);
   }
 
   @override
@@ -826,7 +826,7 @@ class _NetworkPanelState extends State<_NetworkPanel> with WidgetsBindingObserve
   // Back from the permission question or the TV's Wi-Fi page: look again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh(scan: true);
+    if (state == AppLifecycleState.resumed) _refresh(scan: !kPlay);
   }
 
   Future<void> _refresh({bool scan = false}) async {
@@ -1024,7 +1024,7 @@ class _NetworkPanelState extends State<_NetworkPanel> with WidgetsBindingObserve
             TvFocus(
               radius: 18,
               color: C.panel,
-              onTap: () => _refresh(scan: true),
+              onTap: () => _refresh(scan: !kPlay),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                 child: Row(

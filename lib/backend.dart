@@ -226,7 +226,7 @@ class Backend {
   static String appVersionName = '';
 
   static bool get updateAvailable =>
-      update != null && appVersionCode > 0 && update!.versionCode > appVersionCode;
+      !kPlay && update != null && appVersionCode > 0 && update!.versionCode > appVersionCode;
 
   static String deviceId = '';
   static String pairingCode = '';
