@@ -176,6 +176,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// Signs in with the free demo playlist (open sample streams), no account needed.
+  Future<void> _useDemo() async {
+    if (_busy) return;
+    log('login demo');
+    _m3u.text = kDemoUrl;
+    _pendingEpgUrl = '';
+    setState(() {
+      _mode = _m3uLink;
+      _modeChosen = true;
+    });
+    await _loginM3u();
+  }
+
   @override
   void dispose() {
     _poll?.cancel();
@@ -507,6 +520,24 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                       ),
+                      if (kDemoUrl.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        TvFocus(
+                          radius: 10,
+                          color: C.card,
+                          onTap: _useDemo,
+                          child: const SizedBox(
+                            height: 42,
+                            child: Center(
+                              child: Text('Try demo',
+                                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text('Opens a free sample playlist so you can try the player.',
+                            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: C.dim)),
+                      ],
                     ],
                   ),
                 ),

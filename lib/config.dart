@@ -30,3 +30,10 @@ const String kTmdbImages = String.fromEnvironment('B1G_TMDB_IMAGES', defaultValu
 /// The Google Play build: Play updates the app itself, and it leaves out the built-in VPN and the
 /// Wi-Fi scan (location). Set by the "Google Play (AAB)" workflow.
 const bool kPlay = bool.fromEnvironment('B1G_PLAY');
+
+/// Free demo playlist (open sample streams) behind the "Try demo" button on the sign-in screen.
+/// Empty hides the button. Override with --dart-define=B1G_DEMO_URL=...
+const String kDemoUrl = String.fromEnvironment(
+  'B1G_DEMO_URL',
+  defaultValue: 'https://playercloud.app/wp-content/uploads/cloud-demo/demo.m3u',
+);
