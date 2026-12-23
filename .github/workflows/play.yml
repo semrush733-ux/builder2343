@@ -5,10 +5,14 @@ name: Google Play (AAB)
 # The Play build leaves out what Play does not allow or would question: the app downloading its
 # own updates (Play updates it), the built-in VPN (and its WireGuard native code) and the
 # location / Wi-Fi permissions. Result: release "play-latest" with the .aab and store pictures.
-# Started by hand (Actions -> Google Play (AAB) -> Run workflow).
+# Started by a push that changes this file (the repository's default branch has no copy, so the
+# "Run workflow" button is not available).
 
 on:
   workflow_dispatch:
+  push:
+    branches: [b1g-tv]
+    paths: ['.github/workflows/play.yml']
 
 concurrency:
   group: play-${{ github.ref }}
