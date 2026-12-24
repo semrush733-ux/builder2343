@@ -56,6 +56,13 @@ jobs:
           fi
           mkdir -p out
 
+      - name: Play pictures (our own art, not the website pictures)
+        run: |
+          cp play_art/*.png assets/tiles/
+          rm -f assets/tiles/live.jpg
+          sed -i "s#assets/tiles/live.jpg#assets/tiles/live.png#" lib/screens/home.dart
+          grep -n "tiles/live" lib/screens/home.dart
+
       - name: Play version of the manifest (no self-update, no VPN, no location)
         run: |
           python3 - <<'PY'
