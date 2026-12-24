@@ -1,0 +1,58 @@
+12-24 03:17:57.872   814   814 I SafetyLabelChangedBroadcastReceiver: received broadcast packageName: com.b1g.b1gtv, current user: UserHandle{0}, packageChangeEvent: NEW_INSTALL, intent user: UserHandle{0}
+12-24 03:17:57.944   506  1622 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.b1g.b1gtv/.MainActivity} with LAUNCH_SINGLE_TOP from uid 2000 (BAL_ALLOW_PERMISSION) result code=0
+12-24 03:17:57.953   802   864 V WindowManagerShell: Transition requested: android.os.BinderProxy@3360fad TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.b1g.b1gtv/.MainActivity } baseActivity=ComponentInfo{com.b1g.b1gtv/com.b1g.b1gtv.MainActivity} topActivity=ComponentInfo{com.b1g.b1gtv/com.b1g.b1g
+12-24 03:17:57.971   506  1622 D CoreBackPreview: Window{b7d77e9 u0 Splash Screen com.b1g.b1gtv}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@ee33b21, mPriority=0, mIsAnimationCallback=false}
+12-24 03:17:58.021   506   536 I ActivityManager: Start proc 2229:com.b1g.b1gtv/u0a141 for next-top-activity {com.b1g.b1gtv/com.b1g.b1gtv.MainActivity}
+12-24 03:17:58.039   506   523 V WindowManager: Sent Transition #5 createdAt=12-24 03:17:57.908 via request=TransitionRequestInfo { type = OPEN, triggerTask = TaskInfo{userId=0 taskId=8 displayId=0 isRunning=true baseIntent=Intent { flg=0x10000000 cmp=com.b1g.b1gtv/.MainActivity } baseActivity=ComponentInfo{com.b1g.b1gtv/com.b1g.b1gtv.MainActivity} topActivity=ComponentInfo{com.b1g.b1gtv/com.b1g.b
+12-24 03:17:58.039   506   523 V WindowManager:     info={id=5 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{3672d59 Task{e8964c5 #8 type=standard I=com.b1g.b1gtv/.MainActivity}}} m=OPEN f=NONE leash=Surface(name=Task=8)/@0xd833107 sb=Rect(0, 0 - 1920, 1080) eb=Rect(0, 0 - 1920, 1080) d=0},{WCT{RemoteToken{ec739ff Task{8aa7bb4 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(nam
+12-24 03:17:58.199  2229  2229 I com.b1g.b1gtv: Using CollectorTypeCC GC.
+12-24 03:17:58.200  2229  2229 W com.b1g.b1gtv: Unexpected CPU variant for x86: x86_64.
+12-24 03:17:58.200  2229  2229 W com.b1g.b1gtv: Known variants: atom, sandybridge, silvermont, goldmont, goldmont-plus, tremont, kabylake, default
+12-24 03:17:58.205  2229  2229 E com.b1g.b1gtv: Not starting debugger since process cannot load the jdwp agent.
+12-24 03:17:58.228  2229  2229 D nativeloader: Configuring clns-6 for other apk /data/app/~~wSvMc-DsoPrtJxIfN6URmw==/com.b1g.b1gtv-gFct1KIZIxsw9-CjVEMAHQ==/base.apk. target_sdk_version=36, uses_libraries=, library_path=/data/app/~~wSvMc-DsoPrtJxIfN6URmw==/com.b1g.b1gtv-gFct1KIZIxsw9-CjVEMAHQ==/lib/x86_64:/data/app/~~wSvMc-DsoPrtJxIfN6URmw==/com.b1g.b1gtv-gFct1KIZIxsw9-CjVEMAHQ==/base.apk!/lib/x86_
+12-24 03:17:58.233  2229  2229 V GraphicsEnvironment: ANGLE GameManagerService for com.b1g.b1gtv: false
+12-24 03:17:58.233  2229  2229 V GraphicsEnvironment: com.b1g.b1gtv is not listed in per-application setting
+12-24 03:17:58.237  1001  1001 D CarrierSvcBindHelper: onPackageAdded: com.b1g.b1gtv
+12-24 03:17:58.253  1001  1290 D ImsResolver: maybeAddedImsService, packageName: com.b1g.b1gtv
+12-24 03:17:58.261  1001  1001 D CarrierSvcBindHelper: onPackageModified: com.b1g.b1gtv
+12-24 03:17:58.271  1001  1290 D ImsResolver: maybeAddedImsService, packageName: com.b1g.b1gtv
+12-24 03:17:58.307  2229  2229 W com.b1g.b1gtv: type=1400 audit(0.0:15): avc:  denied  { read } for  name="max_map_count" dev="proc" ino=48415 scontext=u:r:untrusted_app:s0:c141,c256,c512,c768 tcontext=u:object_r:proc_max_map_count:s0 tclass=file permissive=0 app=com.b1g.b1gtv
+12-24 03:17:58.381  2229  2256 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+12-24 03:17:58.436   506   791 D CoreBackPreview: Window{124b69b u0 com.b1g.b1gtv/com.b1g.b1gtv.MainActivity}: Setting back callback OnBackInvokedCallbackInfo{mCallback=android.window.IOnBackInvokedCallback$Stub$Proxy@75c7c8b, mPriority=0, mIsAnimationCallback=false}
+12-24 03:17:58.531  2229  2229 W com.b1g.b1gtv: type=1400 audit(0.0:16): avc:  denied  { search } for  name="net" dev="sysfs" ino=6878 scontext=u:r:untrusted_app:s0:c141,c256,c512,c768 tcontext=u:object_r:sysfs_net:s0 tclass=dir permissive=0 app=com.b1g.b1gtv
+12-24 03:17:58.540  2229  2229 I flutter : B1G backend register hwid=yes mac=no
+12-24 03:17:58.615  2229  2304 I DMCodecAdapterFactory: Creating an asynchronous MediaCodec adapter for track type audio
+12-24 03:17:58.626  2229  2308 I MediaCodec: MediaCodec will operate in async mode
+12-24 03:17:58.626  2229  2308 D MediaCodec: flushMediametrics
+12-24 03:17:58.630  2229  2304 D MediaCodec: keep callback message for reclaim
+12-24 03:17:59.052   506   523 I ActivityTaskManager: Displayed com.b1g.b1gtv/.MainActivity for user 0: +1s142ms
+12-24 03:17:59.052   506   523 I ActivityTaskManager: Fully drawn com.b1g.b1gtv/.MainActivity: +1s142ms
+12-24 03:17:59.086   506   519 I ImeTracker: com.b1g.b1gtv:6c2f286d: onRequestHide at ORIGIN_SERVER_HIDE_INPUT reason HIDE_UNSPECIFIED_WINDOW
+12-24 03:17:59.102   506   519 I ImeTracker: com.b1g.b1gtv:6c2f286d: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-24 03:17:59.106  2229  2229 I flutter : B1G screen=login
+12-24 03:17:59.126   506  1560 W InputManager-JNI: Input channel object 'b7d77e9 Splash Screen com.b1g.b1gtv (client)' was disposed without first being removed with the input manager!
+12-24 03:17:59.268  2229  2304 D MediaCodec: keep callback message for reclaim
+12-24 03:17:59.312  2229  2308 D CCodecBufferChannel: [c2.android.mp3.decoder#302] MediaCodec discarded an unknown buffer
+12-24 03:17:59.315  2229  2308 D CCodecBufferChannel: [c2.android.mp3.decoder#302] MediaCodec discarded an unknown buffer
+12-24 03:17:59.315  2229  2308 D CCodecBufferChannel: [c2.android.mp3.decoder#302] MediaCodec discarded an unknown buffer
+12-24 03:17:59.315  2229  2308 D CCodecBufferChannel: [c2.android.mp3.decoder#302] MediaCodec discarded an unknown buffer
+12-24 03:17:59.345  2229  2308 D MediaCodec: flushMediametrics
+12-24 03:17:59.361  2229  2308 D MediaCodec: flushMediametrics
+12-24 03:17:59.362  2229  2308 W MediaCodec: no metrics handle found
+12-24 03:17:59.395  2229  2229 I flutter : B1G backend registered
+12-24 03:17:59.418  2229  2229 I flutter : B1G backend config server=none update=0 app=1
+12-24 03:18:03.512  2229  2364 D ProfileInstaller: Installing profile for com.b1g.b1gtv
+12-24 03:18:05.481  2229  2229 I flutter : B1G login ok mode=xtream
+12-24 03:18:05.499  2229  2229 I flutter : B1G screen=home
+12-24 03:18:10.507  2229  2229 I flutter : B1G browse live categories=2
+12-24 03:18:11.050  2229  2229 I flutter : B1G browse live items=4
+12-24 03:18:17.679  2229  2229 I flutter : B1G preview open engine=exo
+12-24 03:21:52.213  2229  2229 I flutter : B1G browse live recent=0
+12-24 03:22:30.295  2229  2229 I flutter : B1G screen=catchup
+12-24 03:25:55.964  2229  2229 I flutter : B1G screen=catchup
+12-24 03:33:59.733  2229  2229 I flutter : B1G screen=catchup
+12-24 03:35:45.538  2229  2229 I flutter : B1G screen=catchup
+12-24 03:41:46.012  2229  2240 W com.b1g.b1gtv: Reducing the number of considered missed Gc histogram windows from 141 to 100
+12-24 03:42:17.274  2229  2229 I flutter : B1G screen=catchup
+12-24 03:42:50.112  2229  2229 I flutter : B1G screen=catchup
+12-24 03:44:56.261  2229  2229 I flutter : B1G screen=catchup

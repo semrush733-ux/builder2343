@@ -1,0 +1,17 @@
+B1G backend register hwid=yes mac=no
+B1G screen=login
+B1G backend registered
+B1G backend config server=none update=0 app=1
+B1G login ok mode=xtream
+B1G screen=home
+B1G browse live categories=2
+B1G browse live items=4
+B1G preview open engine=exo
+B1G browse live recent=0
+B1G screen=catchup
+B1G screen=catchup
+B1G screen=catchup
+B1G screen=catchup
+B1G screen=catchup
+B1G screen=catchup
+B1G screen=catchup
