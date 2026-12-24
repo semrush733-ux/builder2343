@@ -28,3 +28,12 @@ dependencies {
 dependencies {
     implementation("com.wireguard.android:tunnel:1.0.20230706")
 }
+// ---- Brand: the Android package name comes from brand/brand.txt (env APP_ID) ----
+val brandAppId: String? = System.getenv("APP_ID")
+if (!brandAppId.isNullOrBlank()) {
+    android {
+        defaultConfig {
+            applicationId = brandAppId
+        }
+    }
+}

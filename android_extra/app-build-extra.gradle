@@ -16,3 +16,9 @@ if (b1gAbis) {
 dependencies {
     implementation 'androidx.core:core:1.13.1'
 }
+
+// ---- Brand: the Android package name comes from brand/brand.txt (env APP_ID) ----
+def brandAppId = System.getenv("APP_ID")
+if (brandAppId != null && !brandAppId.trim().isEmpty()) {
+    android { defaultConfig { applicationId brandAppId } }
+}
