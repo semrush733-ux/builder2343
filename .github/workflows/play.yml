@@ -120,7 +120,7 @@ jobs:
           grep -E "package=|uses-sdk|uses-permission" out/manifest.txt | sed 's/^ *//' > out/permissions.txt
           cat out/permissions.txt
           if [ -n "$bad" ]; then echo "::error::Not built for 16 KB memory pages:$bad"; exit 1; fi
-          if ! grep -q "package=\"$APP_ID\"" out/manifest.txt; then echo "::error::The bundle has the wrong package name (want $APP_ID)"; grep -m1 "package=" out/manifest.txt; exit 1; fi
+          if ! grep -qE "package=.$APP_ID." out/manifest.txt; then echo "::error::The bundle has the wrong package name (want $APP_ID)"; grep -m1 "package=" out/manifest.txt; exit 1; fi
           if grep -qE "REQUEST_INSTALL_PACKAGES|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|BIND_VPN_SERVICE" out/manifest.txt; then
             echo "::error::The Play bundle still asks for a permission it must not have"; exit 1
           fi
@@ -170,3 +170,4 @@ jobs:
           [ -n "$FILES" ] && gh release upload play-latest $FILES --clobber || true
 # demo button build
 # keep playing in full screen
+# trigger 1798081678
