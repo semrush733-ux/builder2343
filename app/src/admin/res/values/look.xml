@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">Bot Control</string><bool name="light">false</bool><color name="ground">#000000</color><color name="ink">#FFFFFF</color><color name="soft">#A9AFBD</color><color name="arch">#FFFFFF</color><color name="visor">#10172E</color><color name="eyes">#00F08C</color><color name="accent">#FFFFFF</color><color name="onaccent">#000000</color></resources>

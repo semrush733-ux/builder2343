@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/bot"><target android:name="blink" android:animation="@animator/blink" /><target android:name="look" android:animation="@animator/look" /></animated-vector>

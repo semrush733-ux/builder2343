@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_title">No connection</string>
+    <string name="offline_text">The portal could not be opened. Check the internet on this phone and try again.</string>
+    <string name="retry">Try again</string>
+    <string name="saved">Saved in Downloads: %1$s</string>
+    <string name="not_saved">The file could not be saved</string>
+    <string name="no_app">No app on this phone can open this</string>
+    <string name="channel">Payments, bookings and problems</string>
+    <string name="n_pay">A payment is waiting for your answer</string>
+    <string name="n_pays">%1$d payments are waiting for your answer</string>
+    <string name="n_pay_text">Open the portal to say if the money arrived.</string>
+    <string name="n_book">A booking is waiting for your answer</string>
+    <string name="n_books">%1$d bookings are waiting for your answer</string>
+    <string name="n_book_text">Open Bookings to accept it or choose another time.</string>
+    <string name="n_wa">WhatsApp is not connected</string>
+    <string name="n_wa_text">The bot cannot answer customers. Open the portal to connect it again.</string>
+</resources>

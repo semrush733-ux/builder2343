@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources><string name="app_name">Bot Portal</string><bool name="light">true</bool><color name="ground">#FFFFFF</color><color name="ink">#050F3C</color><color name="soft">#4A5470</color><color name="arch">#0B2CFF</color><color name="visor">#050F3C</color><color name="eyes">#00F08C</color><color name="accent">#0B2CFF</color><color name="onaccent">#FFFFFF</color></resources>
