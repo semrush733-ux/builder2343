@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draws the 2060 Tele Player launcher icons, splash logo and Android TV banner into android_overlay/."""
+"""Draws the Hot Lite Player launcher icons, splash logo and Android TV banner into android_overlay/."""
 import math
 import os
 import sys
@@ -99,12 +99,12 @@ def banner(w, h):
     f2 = ImageFont.truetype(FONT, int(h * 0.085 * k))
     tx = mx + m.size[0] + int(w * 0.035 * k)
     word = Image.new('L', (w * k, h * k), 0)
-    ImageDraw.Draw(word).text((tx, int(h * 0.27 * k)), '2060', font=f1, fill=255)
+    ImageDraw.Draw(word).text((tx, int(h * 0.27 * k)), 'HOT', font=f1, fill=255)
     img_rgba.paste(gradient(w * k, h * k), (0, 0), word)
     # letter-spaced subtitle
     sx = tx + int(h * 0.01 * k)
     sy = int(h * 0.62 * k)
-    for ch in 'TELE PLAYER':
+    for ch in 'LITE PLAYER':
         d.text((sx, sy), ch, font=f2, fill=(143, 148, 184))
         sx += d.textlength(ch, font=f2) + int(h * 0.022 * k)
     return img_rgba.convert('RGB').resize((w, h), Image.LANCZOS)

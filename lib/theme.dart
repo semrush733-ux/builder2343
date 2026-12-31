@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// 2060 Tele Player colours: deep space background, electric mint as the main accent,
+/// Hot Lite Player colours: deep space background, electric mint as the main accent,
 /// violet and pink as the glow colours.
 class C {
   static const bg = Color(0xFF06070F);
@@ -56,7 +56,7 @@ class _FadeTransitions extends PageTransitionsBuilder {
 
 void log(String message) => debugPrint('TELE $message');
 
-/// The round "play in an orbit" mark of 2060 Tele Player.
+/// The round "play in an orbit" mark of Hot Lite Player.
 class LogoMark extends StatelessWidget {
   const LogoMark({super.key, this.size = 40});
   final double size;
@@ -106,7 +106,7 @@ class _MarkPainter extends CustomPainter {
   bool shouldRepaint(_MarkPainter old) => false;
 }
 
-/// "2060" in the brand gradient with "TELE PLAYER" under it.
+/// "HOT" in the brand gradient with "LITE PLAYER" under it.
 class Logo extends StatelessWidget {
   const Logo({super.key, this.size = 34});
   final double size;
@@ -126,7 +126,7 @@ class Logo extends StatelessWidget {
               blendMode: BlendMode.srcIn,
               shaderCallback: (r) => C.brand.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
               child: Text(
-                '2060',
+                'HOT',
                 style: TextStyle(
                   fontSize: size,
                   height: 1.0,
@@ -138,7 +138,7 @@ class Logo extends StatelessWidget {
             ),
             SizedBox(height: size * 0.08),
             Text(
-              'TELE PLAYER',
+              'LITE PLAYER',
               style: TextStyle(
                 fontSize: size * 0.30,
                 height: 1.0,

@@ -141,8 +141,8 @@ input:focus{border-color:#2fe6d0}
 .p{display:none}.p.on{display:block}
 </style>''';
 
-const _formPage = '''<!doctype html><html><head><meta charset="utf-8"><title>2060 Tele Player</title>$_style</head><body><div class="w">
-<h1>2060</h1><div class="s">TELE PLAYER</div>
+const _formPage = '''<!doctype html><html><head><meta charset="utf-8"><title>Hot Lite Player</title>$_style</head><body><div class="w">
+<h1>HOT</h1><div class="s">LITE PLAYER</div>
 <div class="t"><button type="button" class="on" data-t="m3u">M3U / URL</button><button type="button" data-t="xtream">Xtream</button><button type="button" data-t="mag">MAG</button></div>
 <form method="post" action="/{{CODE}}/add" autocomplete="off">
 <input type="hidden" name="type" id="type" value="m3u">
@@ -160,6 +160,6 @@ document.querySelectorAll('.p').forEach(function(p){p.classList.remove('on')});
 document.getElementById('p-'+b.dataset.t).classList.add('on');}});
 </script></body></html>''';
 
-const _donePage = '''<!doctype html><html><head><meta charset="utf-8"><title>2060 Tele Player</title>$_style</head><body><div class="w">
+const _donePage = '''<!doctype html><html><head><meta charset="utf-8"><title>Hot Lite Player</title>$_style</head><body><div class="w">
 <h1>Sent</h1><div class="s">CHECK YOUR TV</div>
 <p style="color:#cfd3f0;line-height:1.6">Your playlist was sent. The app is signing in now.<br>You can close this page.</p></div></body></html>''';

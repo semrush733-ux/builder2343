@@ -94,7 +94,7 @@ class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMix
                               child: ShaderMask(
                                 blendMode: BlendMode.srcIn,
                                 shaderCallback: (r) => C.brand.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
-                                child: const Text('2060',
+                                child: const Text('HOT',
                                     style: TextStyle(
                                         fontSize: 76, fontWeight: FontWeight.w900, letterSpacing: 6, color: Colors.white)),
                               ),
@@ -104,7 +104,7 @@ class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMix
                             opacity: tag,
                             child: Padding(
                               padding: EdgeInsets.only(top: 4 + 10 * (1 - tag)),
-                              child: const Text('TELE PLAYER',
+                              child: const Text('LITE PLAYER',
                                   style: TextStyle(
                                       fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 9, color: C.dim)),
                             ),

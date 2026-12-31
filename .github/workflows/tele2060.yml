@@ -1,8 +1,8 @@
-name: 2060 Tele Player
+name: Hot Lite Player
 
-# Builds the 2060 Tele Player Android app (phones, tablets, Android TV, Fire TV) in the cloud.
+# Builds the Hot Lite Player Android app (phones, tablets, Android TV, Fire TV) in the cloud.
 #
-# Result: release "tele-latest" of this repository with Tele2060-Player.apk
+# Result: release "tele-latest" of this repository with HotLite-Player.apk
 #
 # Signing: with the secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
 # ANDROID_KEY_PASSWORD the APK is signed with your own key. Without them it is signed with a
@@ -72,7 +72,7 @@ jobs:
           set -o pipefail
           flutter test --reporter expanded 2>&1 | tee out/logs/test.log
 
-      - name: Build Tele2060-Player.apk
+      - name: Build HotLite-Player.apk
         env:
           B1G_ABIS: armeabi-v7a,arm64-v8a
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
@@ -83,7 +83,7 @@ jobs:
             --build-name "1.0.$BUILD_NUMBER" --build-number "$BUILD_NUMBER" \
             --dart-define=B1G_TMDB_KEY="$TMDB_API_KEY" \
             2>&1 | tee out/logs/build.log
-          cp build/app/outputs/flutter-apk/app-release.apk out/Tele2060-Player.apk
+          cp build/app/outputs/flutter-apk/app-release.apk out/HotLite-Player.apk
 
       - name: Sign with your own key
         if: env.HAS_SIGNING == 'true'
@@ -97,8 +97,8 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
-            --out "$RUNNER_TEMP/signed.apk" out/Tele2060-Player.apk
-          mv "$RUNNER_TEMP/signed.apk" out/Tele2060-Player.apk
+            --out "$RUNNER_TEMP/signed.apk" out/HotLite-Player.apk
+          mv "$RUNNER_TEMP/signed.apk" out/HotLite-Player.apk
           rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Verify the APK and write the build report
@@ -108,17 +108,17 @@ jobs:
           R=out/REPORT.md
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           {
-            echo "## 2060 Tele Player build #$BUILD_NUMBER"
+            echo "## Hot Lite Player build #$BUILD_NUMBER"
             echo ""
             echo "Commit: \`$GITHUB_SHA\`  -  Flutter $FLUTTER_VERSION"
             echo ""
             echo '```'
             echo "signed with your own key: $HAS_SIGNING"
-            if [ -f out/Tele2060-Player.apk ]; then
-              echo "Tele2060-Player.apk  $(stat -c%s out/Tele2060-Player.apk) bytes  sha256 $(sha256sum out/Tele2060-Player.apk | cut -d' ' -f1)"
-              "$BT/aapt2" dump badging out/Tele2060-Player.apk | grep -E "^package:|^sdkVersion|^targetSdkVersion|^application-label:|launchable-activity|^native-code|^leanback" || true
+            if [ -f out/HotLite-Player.apk ]; then
+              echo "HotLite-Player.apk  $(stat -c%s out/HotLite-Player.apk) bytes  sha256 $(sha256sum out/HotLite-Player.apk | cut -d' ' -f1)"
+              "$BT/aapt2" dump badging out/HotLite-Player.apk | grep -E "^package:|^sdkVersion|^targetSdkVersion|^application-label:|launchable-activity|^native-code|^leanback" || true
             else
-              echo "Tele2060-Player.apk was NOT built"
+              echo "HotLite-Player.apk was NOT built"
             fi
             echo '```'
             echo "### Code check"
@@ -158,9 +158,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           FILES=""
-          if [ -f out/Tele2060-Player.apk ]; then FILES="out/Tele2060-Player.apk"; fi
-          TITLE="2060 Tele Player - build #$BUILD_NUMBER"
-          if [ -z "$FILES" ]; then TITLE="2060 Tele Player - build #$BUILD_NUMBER FAILED (APK below is from an earlier build)"; fi
+          if [ -f out/HotLite-Player.apk ]; then FILES="out/HotLite-Player.apk"; fi
+          TITLE="Hot Lite Player - build #$BUILD_NUMBER"
+          if [ -z "$FILES" ]; then TITLE="Hot Lite Player - build #$BUILD_NUMBER FAILED (APK below is from an earlier build)"; fi
           publish() {
             if gh release view tele-latest >/dev/null 2>&1; then
               if [ -n "$FILES" ]; then gh release upload tele-latest $FILES --clobber || return 1; fi

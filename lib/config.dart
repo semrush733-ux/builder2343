@@ -1,5 +1,5 @@
 /// App-wide settings.
-const String kAppName = '2060 Tele Player';
+const String kAppName = 'Hot Lite Player';
 
 /// When the build sets a server address (config/server.txt), the login screen
 /// hides the server field and customers only type username and password.
@@ -11,7 +11,7 @@ const String kPrefillUser = String.fromEnvironment('B1G_PREFILL_USER');
 const String kPrefillPass = String.fromEnvironment('B1G_PREFILL_PASS');
 
 /// Sent with every request, so the server can recognise the app.
-const String kUserAgent = 'TelePlayer2060/1.0 (Android)';
+const String kUserAgent = 'HotLitePlayer/1.0 (Android)';
 
 /// Extra engine messages in the device log (test builds only).
 const bool kVerbose = bool.fromEnvironment('B1G_VERBOSE');

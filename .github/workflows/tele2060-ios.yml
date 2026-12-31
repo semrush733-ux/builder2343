@@ -1,6 +1,6 @@
-name: 2060 Tele Player iOS
+name: Hot Lite Player iOS
 
-# Builds an UNSIGNED iPhone/iPad app (Tele2060-Player-unsigned.ipa) and adds it to release "tele-latest".
+# Builds an UNSIGNED iPhone/iPad app (HotLite-Player-unsigned.ipa) and adds it to release "tele-latest".
 # Install it by signing with AltStore / Sideloadly (free Apple ID works, expires after 7 days),
 # or re-sign it with a paid Apple Developer account.
 
@@ -41,12 +41,12 @@ jobs:
       - name: Create the iOS project
         run: |
           mkdir -p out
-          flutter create --no-pub --platforms=ios --org com.tele2060 --project-name b1gtv "$RUNNER_TEMP/scaffold"
+          flutter create --no-pub --platforms=ios --org com.hotlite --project-name b1gtv "$RUNNER_TEMP/scaffold"
           cp -r "$RUNNER_TEMP/scaffold/ios" ios
           PL=ios/Runner/Info.plist
           B=/usr/libexec/PlistBuddy
-          $B -c "Set :CFBundleDisplayName '2060 Tele Player'" "$PL" || $B -c "Add :CFBundleDisplayName string '2060 Tele Player'" "$PL"
-          $B -c "Set :CFBundleName '2060 Tele Player'" "$PL" || true
+          $B -c "Set :CFBundleDisplayName 'Hot Lite Player'" "$PL" || $B -c "Add :CFBundleDisplayName string 'Hot Lite Player'" "$PL"
+          $B -c "Set :CFBundleName 'Hot Lite Player'" "$PL" || true
           # IPTV servers are plain http:// and on the home network
           $B -c "Add :NSAppTransportSecurity dict" "$PL" || true
           $B -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PL" || true
@@ -55,7 +55,7 @@ jobs:
           $B -c "Add :NSSpeechRecognitionUsageDescription string 'Voice search in the Search screen.'" "$PL" || true
           $B -c "Add :UIBackgroundModes array" "$PL" || true
           $B -c "Add :UIBackgroundModes:0 string audio" "$PL" || true
-          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com.tele2060.b1gtv;/PRODUCT_BUNDLE_IDENTIFIER = com.tele2060.player;/g' ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com.hotlite.b1gtv;/PRODUCT_BUNDLE_IDENTIFIER = com.hotlite.player;/g' ios/Runner.xcodeproj/project.pbxproj
           grep -n "PRODUCT_BUNDLE_IDENTIFIER" ios/Runner.xcodeproj/project.pbxproj | head -3
 
       - name: Get packages
@@ -74,7 +74,7 @@ jobs:
         run: |
           rm -rf Payload && mkdir Payload
           cp -R build/ios/iphoneos/Runner.app Payload/
-          zip -qry out/Tele2060-Player-unsigned.ipa Payload
+          zip -qry out/HotLite-Player-unsigned.ipa Payload
           ls -la out
 
       - uses: actions/upload-artifact@v4
@@ -88,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for i in 1 2 3; do
-            gh release upload tele-latest out/Tele2060-Player-unsigned.ipa --clobber && exit 0
+            gh release upload tele-latest out/HotLite-Player-unsigned.ipa --clobber && exit 0
             sleep 20
           done
           exit 1

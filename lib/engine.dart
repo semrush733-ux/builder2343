@@ -58,7 +58,7 @@ class MpvEngine extends PlaybackEngine {
   MpvEngine({required this.live, required this.direct}) {
     player = Player(
       configuration: PlayerConfiguration(
-        title: '2060 Tele Player',
+        title: 'Hot Lite Player',
         bufferSize: 48 * 1024 * 1024,
         logLevel: kVerbose ? MPVLogLevel.info : MPVLogLevel.error,
       ),

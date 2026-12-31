@@ -24,7 +24,7 @@
 
     <!-- IPTV servers are mostly plain http, so clear-text traffic must be allowed. -->
     <application
-        android:label="2060 Tele Player"
+        android:label="Hot Lite Player"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"

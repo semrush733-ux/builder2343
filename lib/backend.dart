@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'theme.dart' show log;
 import 'tmdb.dart' show Tmdb;
 
-/// 2060 Tele Player has no website or licence: everything stays on the device.
+/// Hot Lite Player has no website or licence: everything stays on the device.
 const String kSiteBase = '';
 
 class BackendException implements Exception {

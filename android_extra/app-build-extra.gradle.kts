@@ -29,9 +29,9 @@ dependencies {
     implementation("com.wireguard.android:tunnel:1.0.20230706")
 }
 
-// ---- 2060 Tele Player: own application id (installs next to other apps) ----
+// ---- Hot Lite Player: own application id (installs next to other apps) ----
 android {
     defaultConfig {
-        applicationId = "com.tele2060.player"
+        applicationId = "com.hotlite.player"
     }
 }
