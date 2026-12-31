@@ -30,6 +30,7 @@ class Detector(ctx: Context) {
     val available get() = det != null
 
     /** Returns what was found ("person", "car" ...) or an empty list. Null = could not check. */
+    @Synchronized
     fun find(jpeg: ByteArray, withVehicles: Boolean): List<String>? {
         val d = det ?: return null
         return try {
@@ -46,6 +47,27 @@ class Detector(ctx: Context) {
                 .filter { it.categoryName() in wanted && it.score() >= 0.45f }
                 .map { it.categoryName() }
                 .distinct()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** People in the picture as boxes (0..1 of the picture). Null = could not check. */
+    @Synchronized
+    fun people(jpeg: ByteArray, minScore: Float = 0.42f): List<android.graphics.RectF>? {
+        val d = det ?: return null
+        return try {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o)
+            var sample = 1
+            while (o.outWidth / (sample * 2) >= 640) sample *= 2
+            val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size,
+                BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+            val w = bmp.width.toFloat(); val h = bmp.height.toFloat()
+            val res = d.detect(BitmapImageBuilder(bmp).build())
+            bmp.recycle()
+            res.detections().filter { dt -> dt.categories().any { it.categoryName() == "person" && it.score() >= minScore } }
+                .map { val b = it.boundingBox(); android.graphics.RectF(b.left / w, b.top / h, b.right / w, b.bottom / h) }
         } catch (_: Exception) {
             null
         }

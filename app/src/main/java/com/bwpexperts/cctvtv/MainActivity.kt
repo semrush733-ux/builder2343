@@ -318,6 +318,7 @@ class MainActivity : Activity() {
         handler.removeCallbacks(watchdogTick)
         handler.postDelayed(watchdogTick, 20000)
         monitor = AlertMonitor(api) { ids, type -> handler.post { onAlert(ids, type) } }.also { it.start() }
+        startRadar()
         statusRunning = true
         statusThread = Thread {
             while (statusRunning) {
@@ -332,6 +333,7 @@ class MainActivity : Activity() {
     }
 
     private fun stopMonitors() {
+        stopRadar()
         bot?.stop()
         bot = null
         handler.removeCallbacks(minuteTick)
@@ -604,6 +606,8 @@ class MainActivity : Activity() {
                     "/grid – back to all cameras\n" +
                     "/layout 1, 4, 6, 8, 9, 16, auto or big – screen layout\n" +
                     "/tour – auto rotate on the TV\n" +
+                    "/radar on, off, auto or status – radar zones (auto = night hours only)\n" +
+                    "/siren on, off or test – the farm siren\n" +
                     "Tap 📺 Show on TV under any photo to show that camera.\n" +
                     "🎤 Send a voice note – it plays on the TV\n" +
                     "Send a HomeCCTV-backup file to restore settings.\n\n" +
@@ -684,7 +688,310 @@ class MainActivity : Activity() {
                 speak(arg)
                 reply("🔊 Speaking on the TV: $arg")
             }
+            "/radar" -> reply(radarCommand(arg), Telegram.radarKeyboard())
+            "/siren" -> sirenCommand(arg) { reply(it) }
             else -> reply("Unknown command. Send /help")
+        }
+    }
+
+
+    // ================================================================ radar zones, siren, WhatsApp
+
+    private var radar: RadarEngine? = null
+    private val radarCfg by lazy { RadarConfig(this) }
+    private val sirenAutoOff = Runnable { sirenSet(false, 0) }
+
+    private fun startRadar() {
+        val api = isapi ?: return
+        radar = RadarEngine(this, profile, api, handler,
+            { z, jpeg, people -> onRadarHit(z, jpeg, people) },
+            { from, text -> onWaCommand(from, text) }).also { it.start() }
+    }
+
+    private fun stopRadar() {
+        radar?.stop()
+        radar = null
+    }
+
+    private fun onRadarHit(z: RadarZone, jpeg: ByteArray, people: List<android.graphics.RectF>) {
+        if (!started) return
+        val cam = z.cam
+        val now = System.currentTimeMillis()
+        val label = "Person in radar zone \"${z.name}\""
+        EventLog.add(this, profile.id, cam, label)
+        undim()
+        showBanner("🚨  $label  ·  ${camLabel(cam)}", 0xE6DC2626.toInt(), 8000)
+        val cfg = radarCfg
+        val a = app
+        val caption = "🚨 $label\n${camLabel(cam)} · " +
+            SimpleDateFormat("dd MMM  hh:mm:ss a", Locale.US).format(Date(now)) + "\n${profile.label}"
+        Thread {
+            val pic = try { Radar.annotate(jpeg, z, people) } catch (_: Exception) { jpeg }
+            if (a.telegramReady) for (chat in Telegram.chats(a.tgChat)) {
+                try {
+                    Telegram.sendPhoto(a.tgToken, chat, caption, pic, Telegram.radarButtons(cam))
+                } catch (e: Exception) {
+                    handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+                }
+            }
+            if (cfg.waReady) try {
+                Radar.waSend(cfg, "$caption\n\nReply: radar off · siren off · siren on", pic)
+            } catch (e: Exception) {
+                handler.post { showBanner("WhatsApp alert error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
+            }
+        }.start()
+        if (a.telegramReady && a.alertClip) recordClip(cam, "🎬 $label · ${camLabel(cam)}")
+        if (cfg.sirenAuto && cfg.sirenReady) sirenSet(true, cfg.sirenSec)
+        if (cfg.tvBeep) playAlarm()
+        if (cfg.tvFull && visible && moveCam < 0) {
+            stopTour()
+            closePanel()
+            showFull(cam)
+            nightAuto = true
+            handler.removeCallbacks(nightReturn)
+            handler.postDelayed(nightReturn, 60000)
+        }
+    }
+
+    /** Siren on for [sec] seconds (then off by itself), or off. [report] gets the result text. */
+    private fun sirenSet(on: Boolean, sec: Int, report: ((String) -> Unit)? = null) {
+        val cfg = radarCfg
+        if (!cfg.sirenReady) {
+            report?.invoke("🔇 No siren is set up yet. On the TV: ☰ Menu › Radar zones & siren › Siren.")
+            return
+        }
+        handler.removeCallbacks(sirenAutoOff)
+        if (on) handler.postDelayed(sirenAutoOff, sec * 1000L)
+        Thread {
+            var err = Radar.siren(cfg, on, if (on) sec else 0)
+            // switching OFF must not fail quietly: try again
+            var tries = 0
+            while (!on && err != null && tries < 3) {
+                try { Thread.sleep(2000) } catch (_: InterruptedException) {}
+                err = Radar.siren(cfg, false, 0)
+                tries++
+            }
+            handler.post {
+                val msg = if (err == null) (if (on) "🚨 Siren ON for $sec seconds" else "🔇 Siren OFF")
+                else "⚠ Siren did not answer: $err"
+                if (err != null || report == null) showBanner(msg, if (err != null) 0xE6DC2626.toInt() else 0xE63B9CFF.toInt(), 5000)
+                report?.invoke(msg)
+            }
+        }.start()
+    }
+
+    private fun sirenCommand(arg: String, report: (String) -> Unit) {
+        when (arg.trim().lowercase()) {
+            "off", "stop", "" -> sirenSet(false, 0, report)
+            "on" -> sirenSet(true, radarCfg.sirenSec, report)
+            "test" -> sirenSet(true, 5, report)
+            else -> report("Use: siren on, siren off or siren test")
+        }
+    }
+
+    /** "/radar on|off|auto|status" from Telegram or WhatsApp. Returns the reply text. */
+    private fun radarCommand(arg: String): String {
+        val a = arg.trim().lowercase()
+        if (a in listOf("on", "off", "auto")) {
+            radarCfg.mode = a
+            showBanner("🛰 Radar: ${radarCfg.modeLabel}", 0xE63B9CFF.toInt(), 4000)
+            if (a == "off") sirenSet(false, 0) { }
+        }
+        return radarStatus()
+    }
+
+    private fun radarStatus(): String {
+        val c = radarCfg
+        val z = c.zones(profile.id)
+        return "🛰 Radar: ${c.modeLabel}" + (if (c.active()) " · watching now" else " · not watching now") + "\n" +
+            "Zones: " + (if (z.isEmpty()) "none yet (on the TV hold OK on a camera › Set radar zone)"
+            else z.joinToString(", ") { "${it.name} (D${it.cam + 1})" }) + "\n" +
+            "Siren: " + (if (c.sirenReady) sirenLabel() + " · ${c.sirenSec} s" + (if (c.sirenAuto) "" else " · manual only") else "not set up") + "\n" +
+            "WhatsApp alerts: " + (if (c.waReady) Radar.numbers(c.waNumbers).size.toString() + " number(s)" else "off") +
+            (if (radar?.detectorOk == false) "\n⚠ Person detection is not available on this TV" else "")
+    }
+
+    private fun sirenLabel() = when (radarCfg.sirenType) {
+        "sonoff_diy" -> "Sonoff DIY ${radarCfg.sirenIp}"
+        "sonoff_lan" -> "Sonoff eWeLink LAN ${radarCfg.sirenIp}"
+        "shelly" -> "Shelly ${radarCfg.sirenIp}"
+        "tasmota" -> "Tasmota ${radarCfg.sirenIp}"
+        "url" -> "web address"
+        else -> "none"
+    }
+
+    /** Commands typed to the WhatsApp bot, only from the saved family numbers. */
+    private fun onWaCommand(from: String, text: String) {
+        if (!started) return
+        val f = from.filter { it.isDigit() }
+        val ok = Radar.numbers(radarCfg.waNumbers).any { n -> n.length >= 9 && f.endsWith(n.filter { it.isDigit() }.takeLast(9)) }
+        if (!ok) return
+        val parts = text.trim().lowercase().removePrefix("/").split(Regex("\\s+"))
+        val send: (String) -> Unit = { msg ->
+            val cfg = radarCfg
+            Thread { try { Radar.waSend(cfg, msg, null, listOf(from)) } catch (_: Exception) {} }.start()
+        }
+        when (parts.firstOrNull()) {
+            "radar" -> send(radarCommand(parts.getOrElse(1) { "status" }))
+            "siren" -> sirenCommand(parts.getOrElse(1) { "off" }, send)
+            "status" -> send(radarStatus())
+            "help" -> send("Home CCTV: radar on · radar off · radar auto · radar status · siren on · siren off · siren test")
+        }
+    }
+
+    private fun openRadarDraw(cam: Int, edit: Int = -1) {
+        openOwn(Intent(this, RadarActivity::class.java).putExtra("cam", cam).putExtra("edit", edit))
+    }
+
+    /** Radar zones of one camera (hold OK on a camera). */
+    private fun camRadarMenu(cam: Int) {
+        val all = radarCfg.zones(profile.id)
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("＋ Draw a new zone on this camera" to { openRadarDraw(cam) })
+        all.withIndex().filter { it.value.cam == cam }.forEach { (i, z) ->
+            items.add("✎ ${z.name}" to { zoneMenu(i) })
+        }
+        items.add("Radar: ${radarCfg.modeLabel}  (change)" to { radarModeMenu() })
+        dialogItems("Radar zones · ${camLabel(cam)}", items)
+    }
+
+    private fun zoneMenu(i: Int) {
+        val all = radarCfg.zones(profile.id)
+        val z = all.getOrNull(i) ?: return
+        dialogItems("${z.name} · ${camLabel(z.cam)}", listOf(
+            "Draw again" to { openRadarDraw(z.cam, i) },
+            "Rename" to {
+                askText("Zone name", z.name) { n ->
+                    val l = radarCfg.zones(profile.id)
+                    l.getOrNull(i)?.name = n
+                    radarCfg.saveZones(profile.id, l)
+                }
+            },
+            "Delete this zone" to {
+                val l = radarCfg.zones(profile.id)
+                if (i in l.indices) l.removeAt(i)
+                radarCfg.saveZones(profile.id, l)
+                toast("Zone \"${z.name}\" deleted")
+            },
+        ))
+    }
+
+    private fun radarModeMenu() {
+        val modes = listOf("auto", "on", "off")
+        val labels = listOf("Auto · only ${radarCfg.start} – ${radarCfg.end}", "ON all the time (day too)", "OFF")
+        dialogItems("Radar", labels.mapIndexed { i, l ->
+            ((if (modes[i] == radarCfg.mode) "✓  " else "     ") + l) to { radarCommand(modes[i]); Unit }
+        })
+    }
+
+    private fun validTime(s: String) = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$").matches(s.trim())
+
+    /** ☰ Menu › Radar zones & siren */
+    private fun radarMenu() {
+        val c = radarCfg
+        val zones = c.zones(profile.id)
+        val items = ArrayList<Pair<String, () -> Unit>>()
+        items.add("Radar: ${c.modeLabel}" + (if (c.active()) "  (watching now)" else "") to { radarModeMenu() })
+        items.add("Radar hours: ${c.start} – ${c.end}" to {
+            askText("Radar starts at (24-hour, e.g. 22:00)", c.start) { s ->
+                if (!validTime(s)) { toast("Write the time like 22:00"); return@askText }
+                askText("Radar ends at (e.g. 06:00)", c.end) { e ->
+                    if (!validTime(e)) { toast("Write the time like 06:00"); return@askText }
+                    c.start = s.trim(); c.end = e.trim()
+                    toast("Radar hours: ${c.start} – ${c.end}")
+                }
+            }
+        })
+        items.add("Zones: " + (if (zones.isEmpty()) "none yet · tap to draw one" else zones.joinToString(", ") { "${it.name} (D${it.cam + 1})" }) to {
+            val l = ArrayList<Pair<String, () -> Unit>>()
+            zones.forEachIndexed { i, z -> l.add("✎ ${z.name} · ${camLabel(z.cam)}" to { zoneMenu(i) }) }
+            l.add("＋ Draw a new zone · pick camera" to {
+                dialogItems("Draw a zone on which camera?", st.visible().map { cam -> camLabel(cam) to { openRadarDraw(cam) } })
+            })
+            dialogItems("Radar zones", l)
+        })
+        items.add("Alert when a person: " + (if (c.dwellSec >= 2) "stays in the zone 2 seconds" else "touches the zone") to {
+            dialogItems("Alert when a person …", listOf(
+                "touches the zone (fastest)" to { c.dwellSec = 0 },
+                "stays in the zone 2 seconds (fewer false alerts)" to { c.dwellSec = 2 },
+            ))
+        })
+        items.add("Wait between alerts of one zone: ${c.cooldownSec / 60} min" to {
+            dialogItems("Wait between alerts", listOf(1, 2, 5, 10).map { m -> "$m minute${if (m > 1) "s" else ""}" to { c.cooldownSec = m * 60 } })
+        })
+        items.add((if (c.tvBeep) "✓" else "✗") + "  Beep on the TV" to { c.tvBeep = !c.tvBeep })
+        items.add((if (c.tvFull) "✓" else "✗") + "  Show the camera full screen on the TV" to { c.tvFull = !c.tvFull })
+        items.add("Siren: " + (if (c.sirenReady) sirenLabel() else "not set up") to { sirenSetup() })
+        items.add("Siren sounds for: ${c.sirenSec} s" to {
+            dialogItems("Siren sounds for", listOf(30, 60, 120, 300).map { v -> "$v seconds" to { c.sirenSec = v } })
+        })
+        items.add((if (c.sirenAuto) "✓" else "✗") + "  Siren starts by itself on a radar alert" to { c.sirenAuto = !c.sirenAuto })
+        items.add("Test siren (5 seconds)" to { sirenSet(true, 5) { toast(it) } })
+        items.add("🔇 Siren OFF now" to { sirenSet(false, 0) { toast(it) } })
+        items.add("WhatsApp alerts: " + (if (c.waReady) Radar.numbers(c.waNumbers).joinToString() else "off") to { waSetup() })
+        items.add("Send a test alert (Telegram + WhatsApp)" to {
+            val a = app
+            val msg = "✅ Home CCTV radar test · ${profile.label}\n" + radarStatus()
+            Thread {
+                var res = ""
+                if (a.telegramReady) res += try { for (ch in Telegram.chats(a.tgChat)) Telegram.sendMessage(a.tgToken, ch, msg); "Telegram OK. " } catch (e: Exception) { "Telegram: ${e.message}. " }
+                if (c.waReady) res += try { Radar.waSend(c, msg, null); "WhatsApp OK." } catch (e: Exception) { "WhatsApp: ${e.message}" }
+                handler.post { toast(res.ifBlank { "Telegram and WhatsApp are not set up" }) }
+            }.start()
+        })
+        dialogItems("🛰 Radar zones & siren", items)
+    }
+
+    private fun sirenSetup() {
+        val c = radarCfg
+        dialogItems("Siren Wi-Fi switch", listOf(
+            "Sonoff DIY mode (MINI R2 / MINI R3 / Basic R3)" to {
+                c.sirenType = "sonoff_diy"
+                askText("Sonoff IP address (e.g. 192.168.1.50)", c.sirenIp) { ip ->
+                    c.sirenIp = ip
+                    askText("Sonoff device ID (10 letters, from the eWeLink app). Leave empty if not asked.", c.sirenDevId) { c.sirenDevId = it.trim() }
+                }
+            },
+            "Sonoff eWeLink LAN (Basic R4 and newer · needs device key)" to {
+                c.sirenType = "sonoff_lan"
+                askText("Sonoff IP address (e.g. 192.168.1.50)", c.sirenIp) { ip ->
+                    c.sirenIp = ip
+                    askText("Sonoff device ID (10 letters)", c.sirenDevId) { id ->
+                        c.sirenDevId = id.trim()
+                        askText("Sonoff device key (from the eWeLink account)", c.sirenDevKey) { c.sirenDevKey = it.trim() }
+                    }
+                }
+            },
+            "Shelly (1 / 1PM / Plus / Gen3)" to {
+                c.sirenType = "shelly"
+                askText("Shelly IP address", c.sirenIp) { c.sirenIp = it }
+            },
+            "Tasmota (any switch flashed with Tasmota)" to {
+                c.sirenType = "tasmota"
+                askText("Switch IP address", c.sirenIp) { c.sirenIp = it }
+            },
+            "Other: my own ON and OFF web addresses" to {
+                c.sirenType = "url"
+                askText("Web address that turns the siren ON", c.sirenOnUrl.ifBlank { "http://" }) { on ->
+                    c.sirenOnUrl = on
+                    askText("Web address that turns the siren OFF", c.sirenOffUrl.ifBlank { "http://" }) { c.sirenOffUrl = it }
+                }
+            },
+            "No siren" to { c.sirenType = "none" },
+        ))
+    }
+
+    private fun waSetup() {
+        val c = radarCfg
+        askText("WhatsApp bot portal: alert address (from your bot portal)", c.waUrl.ifBlank { "https://" }) { url ->
+            c.waUrl = if (url.trim() == "https://") "" else url.trim()
+            askText("Portal API key", c.waKey) { key ->
+                c.waKey = key.trim()
+                askText("WhatsApp numbers for alerts, with country code, comma between (e.g. 923001234567, 923331234567)", c.waNumbers) {
+                    c.waNumbers = it
+                    toast(if (c.waReady) "WhatsApp alerts ON for ${Radar.numbers(c.waNumbers).size} number(s)" else "WhatsApp alerts OFF")
+                }
+            }
         }
     }
 
@@ -758,6 +1065,7 @@ class MainActivity : Activity() {
         val off = offline.map { camLabel(it) }
         val head = "🏠 ${profile.label} · " + SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date()) + "\n" +
             "Alert mode: ${app.armLabel}" + (if (app.isNight()) " · night now" else "") + "\n" +
+            "Radar: ${radarCfg.modeLabel}" + (if (radarCfg.active()) " · watching" else "") + "\n" +
             "Cameras online: ${total - off.size} / $total" + (if (off.isNotEmpty()) "\nOffline: " + off.joinToString() else "")
         Thread {
             val hdd = try { api?.let { hddList(it) }?.joinToString("\n") ?: "" } catch (_: Exception) { "HDD: not available" }
@@ -1461,6 +1769,7 @@ class MainActivity : Activity() {
             Store.updateActive(this, profile)
             rebuild()
         })
+        items.add("🛰 Set radar zone (${radarCfg.zones(profile.id).count { it.cam == cam }})" to { camRadarMenu(cam) })
         items.add("Camera picture & light" to { showCameraSettings(cam) })
         items.add("Rename" to { rename(cam) })
         items.add("Hide" to { hideCam(cam) })
@@ -1537,6 +1846,7 @@ class MainActivity : Activity() {
         }
         add("☾", "Night mode ${app.nightStart}–${app.nightEnd}" + (if (app.isNight()) "  (now ON)" else "") +
             (if (app.telegramReady) "  ·  Telegram ON" else "")) { openOwn(Intent(this, SettingsActivity::class.java)) }
+        add("🛰", "Radar zones & siren · ${radarCfg.modeLabel}") { radarMenu() }
         add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("⏻", "Exit completely (stop alerts + Telegram)") { exitCompletely() }
         add("✕", "Close menu") { }
@@ -1993,6 +2303,7 @@ class MainActivity : Activity() {
         })
         items.add("Snapshot" to { snapshot(cam) })
         items.add("PTZ control (turn / zoom camera)" to { startPtzMode() })
+        items.add("🛰 Set radar zone (${radarCfg.zones(profile.id).count { it.cam == cam }})" to { camRadarMenu(cam) })
         items.add("Camera picture & light" to { showCameraSettings(cam) })
         items.add((if (audioOn) "Mute sound" else "Sound on") to {
             audioOn = !audioOn

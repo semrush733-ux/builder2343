@@ -103,8 +103,22 @@ object Telegram {
         .put("keyboard", org.json.JSONArray()
             .put(org.json.JSONArray().put("📷 Snap all").put("📺 All cameras on TV").put("🔄 Tour"))
             .put(org.json.JSONArray().put("📊 Status").put("🕘 Events").put("☀ Summary"))
-            .put(org.json.JSONArray().put("🔔 Away").put("🔕 Home").put("🌙 Auto")))
+            .put(org.json.JSONArray().put("🔔 Away").put("🔕 Home").put("🌙 Auto"))
+            .put(org.json.JSONArray().put("🛰 Radar on").put("🛰 Radar off").put("🛰 Radar auto").put("🔇 Siren off")))
         .toString()
+
+    fun radarKeyboard(): String = KEYBOARD
+
+    /** Buttons under a radar alert. */
+    fun radarButtons(cam: Int): String = org.json.JSONObject().put("inline_keyboard", org.json.JSONArray()
+        .put(org.json.JSONArray()
+            .put(org.json.JSONObject().put("text", "📺 Show on TV").put("callback_data", "show:${cam + 1}"))
+            .put(org.json.JSONObject().put("text", "📷 New photo").put("callback_data", "snap:${cam + 1}")))
+        .put(org.json.JSONArray()
+            .put(org.json.JSONObject().put("text", "🚨 Siren ON").put("callback_data", "siren:on"))
+            .put(org.json.JSONObject().put("text", "🔇 Siren OFF").put("callback_data", "siren:off"))
+            .put(org.json.JSONObject().put("text", "🛰 Radar OFF").put("callback_data", "radar:off")))
+    ).toString()
 
     /** Inline button under an alert: show that camera on the TV / take a new photo. */
     fun alertButtons(cam: Int): String = org.json.JSONObject().put("inline_keyboard", org.json.JSONArray().put(

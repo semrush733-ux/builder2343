@@ -84,6 +84,10 @@ class TelegramBot(
                             "🔔 Away" -> "/away"
                             "🔕 Home" -> "/home"
                             "🌙 Auto" -> "/auto"
+                            "🛰 Radar on" -> "/radar on"
+                            "🛰 Radar off" -> "/radar off"
+                            "🛰 Radar auto" -> "/radar auto"
+                            "🔇 Siren off" -> "/siren off"
                             else -> text
                         }
                         if (!text.startsWith("/")) continue
