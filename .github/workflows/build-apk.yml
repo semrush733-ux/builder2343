@@ -47,16 +47,21 @@ jobs:
           ./gradlew assembleRelease --no-daemon || (sleep 60 && ./gradlew assembleRelease --no-daemon)
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk HomeCCTV-TV.apk
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk HomeCCTV-TV.apk
+          cp phone/build/outputs/apk/release/phone-release.apk CCTV-Alarm-phone.apk
+          ls -la *.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: HomeCCTV-TV-apk
-          path: HomeCCTV-TV.apk
+          path: |
+            HomeCCTV-TV.apk
+            CCTV-Alarm-phone.apk
 
       - name: Publish release (direct download link)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete cctv-tv-latest --yes --cleanup-tag -R "$GITHUB_REPOSITORY" || true
-          gh release create cctv-tv-latest HomeCCTV-TV.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Home CCTV TV app" --notes "Android TV APK for the Hikvision NVR live camera grid." --latest=false
+          gh release create cctv-tv-latest HomeCCTV-TV.apk CCTV-Alarm-phone.apk -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Home CCTV TV app" --notes "HomeCCTV-TV.apk = Android TV app. CCTV-Alarm-phone.apk = phone alarm app (rings on silent when the radar sees a person)." --latest=false

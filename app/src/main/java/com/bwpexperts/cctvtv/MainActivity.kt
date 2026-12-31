@@ -611,6 +611,7 @@ class MainActivity : Activity() {
                     "/tour – auto rotate on the TV\n" +
                     "/radar on, off, auto or status – radar zones (auto = night hours only)\n" +
                     "/siren on, off or test – the farm siren\n" +
+                    "📱 Phone alarm app (rings on silent): is.gd/hcctvalarm\n" +
                     "Tap 📺 Show on TV under any photo to show that camera.\n" +
                     "🎤 Send a voice note – it plays on the TV\n" +
                     "Send a HomeCCTV-backup file to restore settings.\n\n" +
@@ -736,6 +737,11 @@ class MainActivity : Activity() {
                 } catch (e: Exception) {
                     handler.post { showBanner("Telegram error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
                 }
+            }
+            if (cfg.phoneOn) try {
+                Radar.phoneAlarm(cfg, "Person in zone ${z.name}", caption.removePrefix("🚨 "))
+            } catch (e: Exception) {
+                handler.post { showBanner("Phone alarm error: ${e.message}", 0xE6DC2626.toInt(), 6000) }
             }
             if (cfg.waReady) try {
                 Radar.waSend(cfg, "$caption\n\nReply: radar off · siren off · siren on", pic)
@@ -931,6 +937,7 @@ class MainActivity : Activity() {
         items.add((if (c.sirenAuto) "✓" else "✗") + "  Siren starts by itself on a radar alert" to { c.sirenAuto = !c.sirenAuto })
         items.add("Test siren (5 seconds)" to { sirenSet(true, 5) { toast(it) } })
         items.add("🔇 Siren OFF now" to { sirenSet(false, 0) { toast(it) } })
+        items.add("📱 Phone alarm app (rings even on silent): " + (if (c.phoneOn) "ON" else "OFF") to { phoneAlarmMenu() })
         items.add("📱 Set up Telegram & WhatsApp with your phone (QR)" to { showPhoneSetup() })
         items.add("WhatsApp alerts: " + (if (c.waReady) Radar.numbers(c.waNumbers).joinToString() else "off") + "  (type with remote)" to { waSetup() })
         items.add("Send a test alert (Telegram + WhatsApp)" to {
@@ -983,6 +990,38 @@ class MainActivity : Activity() {
             },
             "No siren" to { c.sirenType = "none" },
         ))
+    }
+
+    /** Pairing QR + settings for the phone alarm app. */
+    private fun phoneAlarmMenu() {
+        val c = radarCfg
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        box.addView(ImageView(this).apply { setImageBitmap(PhoneSetup.qr(c.phonePairLink)) }, LinearLayout.LayoutParams(dp(200), dp(200)))
+        box.addView(TextView(this).apply {
+            text = "1. Install CCTV Alarm on the phone:\n    is.gd/hcctvalarm  (or the link in Telegram /help)\n" +
+                "2. Scan this code with the phone camera, or type the code in the app:\n\n        ${c.phoneCodePretty}\n\n" +
+                "When the radar sees a person, every paired phone rings for 1 minute, even on silent, wherever it is (needs internet)."
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, dp(10), 0, 0)
+        })
+        AlertDialog.Builder(this, dlgTheme)
+            .setTitle("📱 Phone alarm · " + (if (c.phoneOn) "ON" else "OFF"))
+            .setView(box)
+            .setPositiveButton("Test: ring phones") { _, _ ->
+                Thread {
+                    val r = try { Radar.phoneAlarm(c, "Test alarm", "Test from Home CCTV TV · ${profile.label}"); "Test sent to the phones" }
+                    catch (e: Exception) { "Phone alarm error: ${e.message}" }
+                    handler.post { toast(r) }
+                }.start()
+            }
+            .setNeutralButton(if (c.phoneOn) "Turn OFF" else "Turn ON") { _, _ -> c.phoneOn = !c.phoneOn; toast("Phone alarm " + if (c.phoneOn) "ON" else "OFF") }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     /** QR code on the TV → setup page on the phone (same Wi-Fi). */

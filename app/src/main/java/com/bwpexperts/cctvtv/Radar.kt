@@ -88,6 +88,22 @@ class RadarConfig(private val c: Context) {
     var waKey: String get() = sp.getString("waKey", "") ?: ""; set(v) = put("waKey", v)
     var waNumbers: String get() = sp.getString("waNum", "") ?: ""; set(v) = put("waNum", v)
     val waReady get() = waUrl.isNotBlank() && waNumbers.isNotBlank()
+
+    // phone alarm app ("CCTV Alarm"): push through ntfy on a secret topic
+    var phoneOn: Boolean get() = sp.getBoolean("phOn", true); set(v) = sp.edit().putBoolean("phOn", v).apply()
+    var phoneServer: String get() = (sp.getString("phSrv", "") ?: "").ifBlank { "https://ntfy.sh" }; set(v) = put("phSrv", v.trim().trimEnd('/'))
+    val phoneCode: String get() {
+        var c = sp.getString("phCode", "") ?: ""
+        if (c.isBlank()) {
+            val r = java.security.SecureRandom()
+            c = (1..12).map { "abcdefghjkmnpqrstuvwxyz23456789"[r.nextInt(31)] }.joinToString("")
+            put("phCode", c)
+        }
+        return c
+    }
+    fun newPhoneCode() = sp.edit().remove("phCode").apply()
+    val phoneCodePretty get() = phoneCode.chunked(4).joinToString("-")
+    val phonePairLink get() = "hcctvalarm://pair?code=$phoneCode&server=" + java.net.URLEncoder.encode(phoneServer, "UTF-8")
     val sirenReady get() = sirenType != "none" && (sirenType == "url" && sirenOnUrl.isNotBlank() || sirenType != "url" && sirenIp.isNotBlank())
 
     private fun put(k: String, v: String) = sp.edit().putString(k, v).apply()
@@ -223,6 +239,19 @@ object Radar {
         http.newCall(Request.Builder().url(url).get().build()).execute().use { r ->
             if (!r.isSuccessful) throw Exception("HTTP ${r.code}")
         }
+    }
+
+    // ---------------------------------------------------------------- phone alarm app
+
+    /** Makes the paired phones ring (CCTV Alarm app). Call from a background thread. */
+    fun phoneAlarm(cfg: RadarConfig, title: String, text: String) {
+        val req = Request.Builder().url(cfg.phoneServer + "/hcctv-" + cfg.phoneCode)
+            .header("Title", title.replace(Regex("[^\\x20-\\x7E]"), "").trim().ifBlank { "CCTV alarm" })
+            .header("Priority", "5")
+            .header("Tags", "rotating_light")
+            .post(text.toRequestBody("text/plain; charset=utf-8".toMediaType()))
+            .build()
+        http.newCall(req).execute().use { r -> if (!r.isSuccessful) throw Exception("phone alarm server: HTTP ${r.code}") }
     }
 
     // ---------------------------------------------------------------- WhatsApp (user's bot portal)

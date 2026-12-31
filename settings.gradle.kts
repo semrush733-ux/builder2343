@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "HomeCCTV-TV"
 include(":app")
+include(":phone")
