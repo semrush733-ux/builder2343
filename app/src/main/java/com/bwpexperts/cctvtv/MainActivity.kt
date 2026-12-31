@@ -17,6 +17,9 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
 import android.widget.EditText
+import android.view.Gravity
+import android.graphics.Color
+import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
@@ -928,7 +931,8 @@ class MainActivity : Activity() {
         items.add((if (c.sirenAuto) "✓" else "✗") + "  Siren starts by itself on a radar alert" to { c.sirenAuto = !c.sirenAuto })
         items.add("Test siren (5 seconds)" to { sirenSet(true, 5) { toast(it) } })
         items.add("🔇 Siren OFF now" to { sirenSet(false, 0) { toast(it) } })
-        items.add("WhatsApp alerts: " + (if (c.waReady) Radar.numbers(c.waNumbers).joinToString() else "off") to { waSetup() })
+        items.add("📱 Set up Telegram & WhatsApp with your phone (QR)" to { showPhoneSetup() })
+        items.add("WhatsApp alerts: " + (if (c.waReady) Radar.numbers(c.waNumbers).joinToString() else "off") + "  (type with remote)" to { waSetup() })
         items.add("Send a test alert (Telegram + WhatsApp)" to {
             val a = app
             val msg = "✅ Home CCTV radar test · ${profile.label}\n" + radarStatus()
@@ -979,6 +983,47 @@ class MainActivity : Activity() {
             },
             "No siren" to { c.sirenType = "none" },
         ))
+    }
+
+    /** QR code on the TV → setup page on the phone (same Wi-Fi). */
+    private fun showPhoneSetup() {
+        var dlg: AlertDialog? = null
+        val ps = PhoneSetup(this) { msg ->
+            handler.post {
+                dlg?.dismiss()
+                toast("Saved from phone. $msg")
+                // restart Telegram bot / alerts with the new details
+                val wasVisible = visible
+                stopAll()
+                profile = Store.active(this)
+                app = Store.app(this)
+                startAll()
+                if (wasVisible) showUi()
+            }
+        }
+        val url = ps.start()
+        if (url == null) { toast("The TV has no Wi-Fi / network address right now."); return }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        box.addView(ImageView(this).apply { setImageBitmap(PhoneSetup.qr(url)) }, LinearLayout.LayoutParams(dp(220), dp(220)))
+        box.addView(TextView(this).apply {
+            text = "1. Connect your phone to the same Wi-Fi as this TV.\n2. Scan this code with the phone camera.\n" +
+                "3. Fill in Telegram and WhatsApp, press Save.\n\nOr open on the phone:  $url"
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setPadding(0, dp(10), 0, 0)
+        })
+        val d = AlertDialog.Builder(this, dlgTheme)
+            .setTitle("📱 Set up with your phone")
+            .setView(box)
+            .setNegativeButton("Close", null)
+            .create()
+        dlg = d
+        d.setOnDismissListener { ps.stop() }
+        d.show()
     }
 
     private fun waSetup() {
@@ -1847,6 +1892,7 @@ class MainActivity : Activity() {
         add("☾", "Night mode ${app.nightStart}–${app.nightEnd}" + (if (app.isNight()) "  (now ON)" else "") +
             (if (app.telegramReady) "  ·  Telegram ON" else "")) { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("🛰", "Radar zones & siren · ${radarCfg.modeLabel}") { radarMenu() }
+        add("📱", "Set up Telegram & WhatsApp with your phone (QR)") { showPhoneSetup() }
         add("⚙", "Settings") { openOwn(Intent(this, SettingsActivity::class.java)) }
         add("⏻", "Exit completely (stop alerts + Telegram)") { exitCompletely() }
         add("✕", "Close menu") { }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.bwpexperts.cctvtv"
         minSdk = 24
         targetSdk = 35
-        versionCode = 24
-        versionName = "5.4"
+        versionCode = 25
+        versionName = "5.5"
         ndk {
             // 32-bit ARM runs on every Android TV (also 64-bit ones) and keeps the APK small
             abiFilters += listOf("armeabi-v7a")
@@ -64,5 +64,6 @@ dependencies {
     implementation("org.videolan.android:libvlc-all:3.5.1")
     implementation("androidx.core:core:1.13.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.mediapipe:tasks-vision:0.10.14")
 }
