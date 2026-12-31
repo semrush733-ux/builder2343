@@ -9,48 +9,63 @@ from PIL import Image, ImageDraw, ImageFont
 
 FONT = sys.argv[1] if len(sys.argv) > 1 else '/usr/share/fonts/truetype/google-fonts/Poppins-Bold.ttf'
 RES = 'android_overlay/app/src/main/res'
-BG = (6, 7, 15)
-STOPS = [(47, 230, 208), (123, 92, 255), (255, 79, 163)]  # mint, violet, pink
+BG = (12, 6, 4)
+FIRE = [(255, 200, 61), (255, 122, 26), (255, 59, 31)]  # low (yellow), mid (orange), top (red)
+# Same curves as kFlame in lib/theme.dart (start 0.5, 0.98).
+FLAME = [
+    (0.22, 0.98, 0.08, 0.76, 0.20, 0.52),
+    (0.28, 0.38, 0.46, 0.30, 0.44, 0.03),
+    (0.62, 0.14, 0.68, 0.30, 0.62, 0.44),
+    (0.70, 0.40, 0.76, 0.34, 0.78, 0.26),
+    (0.97, 0.50, 0.92, 0.84, 0.70, 0.94),
+    (0.64, 0.97, 0.57, 0.98, 0.50, 0.98),
+]
+
+
+def flame_poly(x0, y0, w, h, n=40):
+    pts = []
+    px, py = 0.5, 0.98
+    for (a, b, c, d, e, f) in FLAME:
+        for i in range(1, n + 1):
+            t = i / n
+            u = 1 - t
+            x = u**3 * px + 3 * u * u * t * a + 3 * u * t * t * c + t**3 * e
+            y = u**3 * py + 3 * u * u * t * b + 3 * u * t * t * d + t**3 * f
+            pts.append((x0 + x * w, y0 + y * h))
+        px, py = e, f
+    return pts
 
 
 def gradient(w, h):
-    """Diagonal brand gradient, w x h."""
-    x = np.linspace(0, 1, w)[None, :]
-    y = np.linspace(0, 1, h)[:, None]
-    t = np.clip((x + y) / 2.0, 0, 1)
+    """Vertical fire gradient: yellow at the bottom, orange, red at the tip."""
+    y = np.linspace(1, 0, h)[:, None] * np.ones((1, w))  # 1 at the top
     out = np.zeros((h, w, 3), dtype=np.float32)
     for c in range(3):
-        a, b, d = STOPS[0][c], STOPS[1][c], STOPS[2][c]
-        out[..., c] = np.where(t < 0.5, a + (b - a) * (t / 0.5), b + (d - b) * ((t - 0.5) / 0.5))
+        lo, mid, top = FIRE[0][c], FIRE[1][c], FIRE[2][c]
+        out[..., c] = np.where(y < 0.5, lo + (mid - lo) * (y / 0.5), mid + (top - mid) * ((y - 0.5) / 0.5))
     return Image.fromarray(out.astype(np.uint8), 'RGB')
 
 
 def mark(size, scale=1.0, bg=None, mono=False):
-    """The orbit-and-play mark in a square canvas; scale shrinks it (adaptive-icon safe zone)."""
+    """The flame with a play triangle cut out, in a square canvas; scale shrinks it (adaptive-icon safe zone)."""
     k = 4
     S = size * k
     mask = Image.new('L', (S, S), 0)
     d = ImageDraw.Draw(mask)
-    c = S / 2
-    r = S / 2 * 0.90 * scale
-    ring = r * 0.15
-    d.ellipse((c - r, c - r, c + r, c + r), outline=255, width=int(ring))
-    # tilted orbit (thin)
-    orbit = Image.new('L', (S, S), 0)
-    od = ImageDraw.Draw(orbit)
-    od.ellipse((c - r * 1.02, c - r * 0.40, c + r * 1.02, c + r * 0.40), outline=255, width=max(2, int(r * 0.05)))
-    orbit = orbit.rotate(36, resample=Image.BICUBIC, center=(c, c))
-    # play triangle
-    d.polygon([(c - r * 0.22, c - r * 0.40), (c + r * 0.48, c), (c - r * 0.22, c + r * 0.40)], fill=255)
+    side = S * 0.94 * scale
+    x0 = (S - side) / 2
+    y0 = (S - side) / 2
+    d.polygon(flame_poly(x0, y0, side, side), fill=255)
+    core = Image.new('L', (S, S), 0)
+    ImageDraw.Draw(core).polygon(flame_poly(x0 + side * 0.27, y0 + side * 0.46, side * 0.46, side * 0.52), fill=255)
+    d.polygon([(x0 + side * 0.41, y0 + side * 0.52), (x0 + side * 0.65, y0 + side * 0.67), (x0 + side * 0.41, y0 + side * 0.82)], fill=0)
     base = Image.new('RGBA', (S, S), (0, 0, 0, 0) if bg is None else bg + (255,))
     if mono:
-        solid = Image.new('RGB', (S, S), (255, 255, 255))
-        base.paste(solid, (0, 0), mask)
+        base.paste(Image.new('RGB', (S, S), (255, 255, 255)), (0, 0), mask)
     else:
         base.paste(gradient(S, S), (0, 0), mask)
-        white = Image.new('RGB', (S, S), (255, 255, 255))
-        orbit = orbit.point(lambda v: int(v * 0.40))
-        base.paste(white, (0, 0), orbit)
+        core = Image.composite(core.point(lambda v: int(v * 0.33)), Image.new('L', (S, S), 0), mask)
+        base.paste(Image.new('RGB', (S, S), (255, 243, 196)), (0, 0), core)
     return base.resize((size, size), Image.LANCZOS)
 
 
@@ -83,8 +98,8 @@ def banner(w, h):
     # soft colour glows
     glow = Image.new('RGB', (w * k, h * k), BG)
     gd = ImageDraw.Draw(glow)
-    gd.ellipse((-w * 0.2 * k, -h * 0.5 * k, w * 0.5 * k, h * 0.8 * k), fill=(40, 28, 110))
-    gd.ellipse((w * 0.55 * k, h * 0.4 * k, w * 1.2 * k, h * 1.4 * k), fill=(10, 80, 80))
+    gd.ellipse((-w * 0.2 * k, -h * 0.5 * k, w * 0.5 * k, h * 0.8 * k), fill=(120, 40, 8))
+    gd.ellipse((w * 0.55 * k, h * 0.4 * k, w * 1.2 * k, h * 1.4 * k), fill=(90, 18, 8))
     from PIL import ImageFilter
     glow = glow.filter(ImageFilter.GaussianBlur(h * 0.35 * k))
     img = Image.blend(img, glow, 0.9)
@@ -105,7 +120,7 @@ def banner(w, h):
     sx = tx + int(h * 0.01 * k)
     sy = int(h * 0.62 * k)
     for ch in 'LITE PLAYER':
-        d.text((sx, sy), ch, font=f2, fill=(143, 148, 184))
+        d.text((sx, sy), ch, font=f2, fill=(217, 165, 138))
         sx += d.textlength(ch, font=f2) + int(h * 0.022 * k)
     return img_rgba.convert('RGB').resize((w, h), Image.LANCZOS)
 

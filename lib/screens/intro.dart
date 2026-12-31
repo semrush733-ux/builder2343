@@ -5,9 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../theme.dart';
 
-/// The start animation, drawn entirely in code: an orbit ring draws itself, the play mark
-/// lights up, "2060" rises out of the glow and the name settles under it. About two seconds,
-/// once per app start. Any key or tap skips it.
+/// The start animation, drawn entirely in code: a fire glow grows, the flame mark ignites
+/// and flickers while embers rise, "HOT" lights up and "LITE PLAYER" settles under it.
+/// About two seconds, once per app start. Any key or tap skips it.
 class IntroGate extends StatefulWidget {
   const IntroGate({super.key, required this.next});
   final Widget next;
@@ -19,7 +19,7 @@ class IntroGate extends StatefulWidget {
 }
 
 class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2300));
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
   bool _done = IntroGate._shown;
   final FocusNode _focus = FocusNode(debugLabel: 'intro');
 
@@ -60,43 +60,46 @@ class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMix
         behavior: HitTestBehavior.opaque,
         onTap: _finish,
         child: Scaffold(
-          backgroundColor: C.bg,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              const Aurora(strength: 1.2),
-              AnimatedBuilder(
-                animation: _c,
-                builder: (_, __) {
-                  final t = _c.value;
-                  double seg(double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
-                  final ring = Curves.easeOutCubic.transform(seg(0.0, 0.55));
-                  final mark = Curves.easeOutBack.transform(seg(0.25, 0.70));
-                  final word = Curves.easeOutCubic.transform(seg(0.45, 0.85));
-                  final tag = Curves.easeOut.transform(seg(0.70, 1.0));
-                  final out = 1 - Curves.easeIn.transform(seg(0.92, 1.0));
-                  return Opacity(
-                    opacity: out,
-                    child: Center(
+          backgroundColor: const Color(0xFF0C0604),
+          body: AnimatedBuilder(
+            animation: _c,
+            builder: (_, __) {
+              final t = _c.value;
+              double seg(double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
+              final glow = Curves.easeOut.transform(seg(0.0, 0.5));
+              final mark = Curves.easeOutBack.transform(seg(0.12, 0.55));
+              final word = Curves.easeOutCubic.transform(seg(0.45, 0.80));
+              final tag = Curves.easeOut.transform(seg(0.68, 1.0));
+              final out = 1 - Curves.easeIn.transform(seg(0.93, 1.0));
+              final flick = math.sin(t * 2 * math.pi * 5) * 0.6 + math.sin(t * 2 * math.pi * 8.3) * 0.4;
+              return Opacity(
+                opacity: out,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CustomPaint(painter: _FirePainter(glow, t)),
+                    Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          SizedBox(
-                            width: 150,
-                            height: 150,
-                            child: CustomPaint(painter: _RingPainter(ring, mark, t)),
+                          Transform.scale(
+                            scale: 0.35 + 0.65 * mark,
+                            alignment: Alignment.bottomCenter,
+                            child: Opacity(
+                              opacity: mark.clamp(0.0, 1.0),
+                              child: SizedBox(width: 150, height: 150, child: CustomPaint(painter: FlamePainter(flick * mark))),
+                            ),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 14),
                           Opacity(
                             opacity: word,
                             child: Transform.translate(
                               offset: Offset(0, 24 * (1 - word)),
                               child: ShaderMask(
                                 blendMode: BlendMode.srcIn,
-                                shaderCallback: (r) => C.brand.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
+                                shaderCallback: (r) => C.fire.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
                                 child: const Text('HOT',
-                                    style: TextStyle(
-                                        fontSize: 76, fontWeight: FontWeight.w900, letterSpacing: 6, color: Colors.white)),
+                                    style: TextStyle(fontSize: 76, fontWeight: FontWeight.w900, letterSpacing: 6, color: Colors.white)),
                               ),
                             ),
                           ),
@@ -105,17 +108,16 @@ class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMix
                             child: Padding(
                               padding: EdgeInsets.only(top: 4 + 10 * (1 - tag)),
                               child: const Text('LITE PLAYER',
-                                  style: TextStyle(
-                                      fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 9, color: C.dim)),
+                                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 9, color: Color(0xFFD9A58A))),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
+                  ],
+                ),
+              );
+            },
           ),
         ),
       ),
@@ -123,58 +125,40 @@ class _IntroGateState extends State<IntroGate> with SingleTickerProviderStateMix
   }
 }
 
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.ring, this.mark, this.t);
-  final double ring;
-  final double mark;
+/// Warm glow from the bottom and rising embers (deterministic, nothing random per frame).
+class _FirePainter extends CustomPainter {
+  _FirePainter(this.glow, this.t);
+  final double glow;
   final double t;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2 - 8;
-    final rect = Rect.fromCircle(center: c, radius: r);
-    final shader = C.brand.createShader(rect);
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      2 * math.pi * ring,
-      false,
-      Paint()
-        ..shader = shader
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 9,
-    );
-    // The tilted orbit turns slowly while the intro runs.
-    canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(-math.pi / 5 + t * math.pi * 0.6);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: r * 2.1, height: r * 0.8),
-      Paint()
-        ..color = Color.fromRGBO(255, 255, 255, 0.35 * ring)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3,
-    );
-    canvas.restore();
-    // Soft glow behind the mark, then the mark itself.
+    final c = Offset(size.width / 2, size.height * 0.52);
+    final r = size.shortestSide * (0.55 + 0.12 * math.sin(t * 14));
     canvas.drawCircle(
       c,
-      r * 0.8 * mark,
+      r,
       Paint()
-        ..shader = RadialGradient(colors: [C.accent.withValues(alpha: 0.35 * mark), C.accent.withValues(alpha: 0)])
-            .createShader(Rect.fromCircle(center: c, radius: r * 0.8)),
+        ..shader = RadialGradient(colors: [
+          C.fireMid.withValues(alpha: 0.38 * glow),
+          C.fireTop.withValues(alpha: 0.16 * glow),
+          C.fireTop.withValues(alpha: 0),
+        ], stops: const [0.0, 0.5, 1.0]).createShader(Rect.fromCircle(center: c, radius: r)),
     );
-    final s = mark.clamp(0.0, 1.2);
-    final path = Path()
-      ..moveTo(c.dx - r * 0.22 * s, c.dy - r * 0.38 * s)
-      ..lineTo(c.dx + r * 0.46 * s, c.dy)
-      ..lineTo(c.dx - r * 0.22 * s, c.dy + r * 0.38 * s)
-      ..close();
-    canvas.drawPath(path, Paint()..shader = shader);
+    // Embers: 26 sparks, each with its own column, speed and size.
+    final p = Paint();
+    for (var i = 0; i < 26; i++) {
+      final k = (i * 0.6180339) % 1.0;
+      final speed = 0.55 + 0.9 * ((i * 0.37) % 1.0);
+      final life = (t * speed + k) % 1.0;
+      final x = size.width * (0.5 + (k - 0.5) * 0.7) + math.sin(life * 6 + i) * 14;
+      final y = size.height * (0.78 - life * 0.62);
+      final a = (1 - life) * glow * 0.9;
+      p.color = Color.lerp(C.fireLow, C.fireTop, life)!.withValues(alpha: a.clamp(0.0, 1.0));
+      canvas.drawCircle(Offset(x, y), 1.4 + 2.4 * ((i * 0.53) % 1.0) * (1 - life), p);
+    }
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.ring != ring || old.mark != mark || old.t != t;
+  bool shouldRepaint(_FirePainter old) => old.t != t || old.glow != glow;
 }

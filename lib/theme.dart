@@ -15,6 +15,16 @@ class C {
   static const dim = Color(0xFF8F94B8);
   static const danger = Color(0xFFFF6B8B);
 
+  /// Fire colours of the logo and the start animation.
+  static const fireTop = Color(0xFFFF3B1F);
+  static const fireMid = Color(0xFFFF7A1A);
+  static const fireLow = Color(0xFFFFC83D);
+  static const fire = LinearGradient(
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+    colors: [fireLow, fireMid, fireTop],
+  );
+
   /// The signature gradient (logo, buttons, highlights).
   static const brand = LinearGradient(
     begin: Alignment.topLeft,
@@ -56,54 +66,73 @@ class _FadeTransitions extends PageTransitionsBuilder {
 
 void log(String message) => debugPrint('TELE $message');
 
-/// The round "play in an orbit" mark of Hot Lite Player.
-class LogoMark extends StatelessWidget {
-  const LogoMark({super.key, this.size = 40});
-  final double size;
+/// Flame outline as cubic curves in a 0..1 box (start 0.5, 0.98). The icon script
+/// (tools/make_icons.py) uses the same numbers, so the app and the launcher icon match.
+const List<List<double>> kFlame = [
+  [0.22, 0.98, 0.08, 0.76, 0.20, 0.52],
+  [0.28, 0.38, 0.46, 0.30, 0.44, 0.03],
+  [0.62, 0.14, 0.68, 0.30, 0.62, 0.44],
+  [0.70, 0.40, 0.76, 0.34, 0.78, 0.26],
+  [0.97, 0.50, 0.92, 0.84, 0.70, 0.94],
+  [0.64, 0.97, 0.57, 0.98, 0.50, 0.98],
+];
 
-  @override
-  Widget build(BuildContext context) => SizedBox(width: size, height: size, child: CustomPaint(painter: _MarkPainter()));
+Path flamePath(Rect r) {
+  double x(double v) => r.left + v * r.width;
+  double y(double v) => r.top + v * r.height;
+  final p = Path()..moveTo(x(0.5), y(0.98));
+  for (final s in kFlame) {
+    p.cubicTo(x(s[0]), y(s[1]), x(s[2]), y(s[3]), x(s[4]), y(s[5]));
+  }
+  return p..close();
 }
 
-class _MarkPainter extends CustomPainter {
+/// A flame with a play triangle cut out of it: Hot Lite Player's mark.
+class LogoMark extends StatelessWidget {
+  const LogoMark({super.key, this.size = 40, this.flicker = 0});
+  final double size;
+  final double flicker;
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(width: size, height: size, child: CustomPaint(painter: FlamePainter(flicker)));
+}
+
+class FlamePainter extends CustomPainter {
+  FlamePainter(this.flicker);
+  final double flicker; // -1..1, small sway of the tip
+
   @override
   void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2;
-    final rect = Rect.fromCircle(center: c, radius: r);
-    final shader = C.brand.createShader(rect);
-    // Outer orbit ring.
-    canvas.drawCircle(
-      c,
-      r * 0.92,
-      Paint()
-        ..shader = shader
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = r * 0.14,
-    );
-    // Tilted second orbit.
+    final rect = Offset.zero & size;
+    canvas.saveLayer(rect, Paint());
     canvas.save();
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(-math.pi / 5);
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset.zero, width: r * 2.0, height: r * 0.78),
-      Paint()
-        ..color = const Color(0x66FFFFFF)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = r * 0.05,
+    // Sway from the bottom centre.
+    canvas.translate(size.width / 2, size.height);
+    canvas.scale(1 - 0.02 * flicker.abs(), 1 + 0.035 * flicker);
+    canvas.skew(0.04 * flicker, 0);
+    canvas.translate(-size.width / 2, -size.height);
+    final body = flamePath(rect);
+    canvas.drawPath(
+      body,
+      Paint()..shader = const LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [C.fireLow, C.fireMid, C.fireTop], stops: [0.0, 0.5, 1.0]).createShader(rect),
     );
+    // Hotter core.
+    final core = Rect.fromLTWH(size.width * 0.27, size.height * 0.46, size.width * 0.46, size.height * 0.52);
+    canvas.drawPath(flamePath(core), Paint()..color = const Color(0x55FFF3C4));
     canvas.restore();
-    // The play triangle.
-    final path = Path()
-      ..moveTo(c.dx - r * 0.22, c.dy - r * 0.38)
-      ..lineTo(c.dx + r * 0.46, c.dy)
-      ..lineTo(c.dx - r * 0.22, c.dy + r * 0.38)
+    // The play triangle is cut out.
+    final tri = Path()
+      ..moveTo(size.width * 0.41, size.height * 0.52)
+      ..lineTo(size.width * 0.65, size.height * 0.67)
+      ..lineTo(size.width * 0.41, size.height * 0.82)
       ..close();
-    canvas.drawPath(path, Paint()..shader = shader);
+    canvas.drawPath(tri, Paint()..blendMode = BlendMode.clear);
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => false;
+  bool shouldRepaint(FlamePainter old) => old.flicker != flicker;
 }
 
 /// "HOT" in the brand gradient with "LITE PLAYER" under it.
@@ -124,7 +153,7 @@ class Logo extends StatelessWidget {
           children: [
             ShaderMask(
               blendMode: BlendMode.srcIn,
-              shaderCallback: (r) => C.brand.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
+              shaderCallback: (r) => C.fire.createShader(Rect.fromLTWH(0, 0, r.width, r.height)),
               child: Text(
                 'HOT',
                 style: TextStyle(
