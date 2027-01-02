@@ -1,0 +1,123 @@
+name: Cloud Player Windows (EXE)
+
+# Builds Cloud Player for Windows 10 / 11 (64-bit).
+# Run it by hand: Actions > "Cloud Player Windows (EXE)" > Run workflow (branch b1g-tv).
+# Result: release "windows-latest" with CloudPlayer-Setup.exe (installer, no administrator needed)
+# and CloudPlayer-Windows.zip (portable). Not code-signed: Windows SmartScreen may show
+# "Windows protected your PC" once (More info > Run anyway).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [b1g-tv, cloud-win]
+    paths: ['.github/workflows/windows.yml', 'windows_extra/**', 'tools/windows_setup.py']
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  exe:
+    runs-on: windows-2022
+    timeout-minutes: 80
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_NUMBER: ${{ github.run_number }}
+      APP_NAME: Cloud Player
+      EXE_NAME: CloudPlayer
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create the Windows project
+        timeout-minutes: 20
+        run: |
+          set -eo pipefail
+          mkdir -p out/logs brand
+          python -m pip install --quiet --disable-pip-version-check pillow
+          cp assets/symbol.png brand/icon.png
+          flutter --version 2>&1 | tee out/logs/1-flutter-version.txt
+          flutter create --no-pub --platforms=windows --org com.cloudplayer --project-name b1gtv ../win-scaffold 2>&1 | tee out/logs/2-create.txt
+          cp -r ../win-scaffold/windows windows
+          flutter pub add media_kit_libs_windows_video 2>&1 | tee out/logs/3-pub-add.txt
+          python tools/windows_setup.py "$APP_NAME" "$EXE_NAME" 2>&1 | tee out/logs/4-setup.txt
+
+      - name: Get packages
+        timeout-minutes: 15
+        run: flutter pub get 2>&1 | tee out/logs/5-pub-get.txt
+
+      - name: Build the app
+        id: build
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: |
+          set -eo pipefail
+          SERVER="$(tr -d ' \r\n' < config/server.txt 2>/dev/null || true)"
+          flutter build windows --release \
+            --build-name "1.0.$BUILD_NUMBER" --build-number "$BUILD_NUMBER" \
+            --dart-define=B1G_SERVER="$SERVER" --dart-define=B1G_TMDB_KEY="$TMDB_API_KEY" \
+            2>&1 | tee out/build.log
+          rm -rf out/app && cp -r build/windows/x64/runner/Release out/app
+          for f in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do cp "/c/Windows/System32/$f" out/app/; done
+          cp windows/runner/resources/app_icon.ico out/app_icon.ico
+          ls -la out/app
+
+      - name: Make the installer and the portable ZIP
+        id: package
+        if: steps.build.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -eo pipefail
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          [ -f "$ISCC" ] || choco install innosetup -y --no-progress 2>&1 | tail -3
+          MSYS_NO_PATHCONV=1 "$ISCC" "/DAppName=$APP_NAME" "/DAppVersion=1.0.$BUILD_NUMBER" "/DAppExe=$EXE_NAME" \
+            "/DSourceDir=$(cygpath -w "$PWD/out/app")" "/DOutDir=$(cygpath -w "$PWD/out")" \
+            "/DIconFile=$(cygpath -w "$PWD/out/app_icon.ico")" "$(cygpath -w "$PWD/windows_extra/installer.iss")" 2>&1 | tee out/logs/9-installer.txt
+          rm -rf out/portable && mkdir -p out/portable && cp -r out/app "out/portable/$APP_NAME"
+          (cd out/portable && 7z a -tzip -mx=7 "../$EXE_NAME-Windows.zip" "$APP_NAME" 2>&1 | tail -4)
+          ls -la out
+
+      - name: Publish to the "windows-latest" release
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SETUP="out/$EXE_NAME-Setup.exe"
+          ZIP="out/$EXE_NAME-Windows.zip"
+          FILES=""
+          [ -f "$SETUP" ] && [ -f "$ZIP" ] && FILES="$SETUP $ZIP"
+          TITLE="$APP_NAME Windows - build #$BUILD_NUMBER"
+          [ -z "$FILES" ] && TITLE="$TITLE FAILED"
+          {
+            echo "Windows 10 / 11 (64-bit). Commit ${GITHUB_SHA}."
+            echo ""
+            echo "- **$EXE_NAME-Setup.exe**: installer (no administrator needed)."
+            echo "- **$EXE_NAME-Windows.zip**: portable: unzip and start $EXE_NAME.exe."
+            echo ""
+            echo "Not code-signed: if Windows shows \"Windows protected your PC\", choose More info > Run anyway."
+            echo "Full screen like a TV app. F11 or Alt+Enter = window / full screen, arrows + Enter like the remote, Esc = Back."
+            if [ "${{ steps.build.outcome }}" != "success" ]; then
+              echo '### Build errors'; echo '```'
+              grep -E "error|Error|FAILED|failed" out/build.log 2>/dev/null | cut -c1-300 | sort -u | head -60 || true
+              echo '```'
+            fi
+          } > out/NOTES.md
+          if gh release view windows-latest > /dev/null 2>&1; then
+            [ -n "$FILES" ] && gh release upload windows-latest $FILES --clobber
+            gh release edit windows-latest --title "$TITLE" --notes-file out/NOTES.md
+          else
+            gh release create windows-latest $FILES --target "$GITHUB_SHA" --title "$TITLE" --notes-file out/NOTES.md
+          fi
