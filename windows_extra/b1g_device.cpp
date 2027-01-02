@@ -474,6 +474,12 @@ void Handle(const flutter::MethodCall<EncodableValue>& call,
     const bool* on = args != nullptr ? std::get_if<bool>(args) : nullptr;
     SetFullScreen(on != nullptr ? *on : !g_full);
     result->Success(EncodableValue(g_full));
+  } else if (method == "minimize") {
+    if (g_window != nullptr) ShowWindow(g_window, SW_MINIMIZE);
+    result->Success(EncodableValue(true));
+  } else if (method == "closeWindow") {
+    if (g_window != nullptr) PostMessageW(g_window, WM_CLOSE, 0, 0);
+    result->Success(EncodableValue(true));
   } else if (method == "isFullScreen") {
     result->Success(EncodableValue(g_full));
   } else if (method == "netInfo") {
